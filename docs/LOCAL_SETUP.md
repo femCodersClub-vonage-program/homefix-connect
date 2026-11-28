@@ -10,7 +10,6 @@
 ```bash
 git clone git@github.com:femCodersClub-vonage-program/homefix-connect.git
 cd homefix-connect
-git checkout chore/foundation          # mientras el scaffold no esté en main
 pnpm install
 cp -n .env.example .env
 pnpm db:up
@@ -116,19 +115,12 @@ Si no tienes clave SSH configurada en GitHub, usa HTTPS:
 git clone https://github.com/femCodersClub-vonage-program/homefix-connect.git
 ```
 
-### 2.2 Cambiar a la rama del scaffold
+### 2.2 Comprueba la rama
 
-> ⚠️ **Mientras `chore/foundation` no esté mergeada en `main`, un clon normal se
-> queda en `main` y no verá nada de esto.** Hay que cambiarse de rama a mano.
-
-```bash
-git checkout chore/foundation
-```
-
-Comprueba que estás en la rama correcta:
+Todo está en `main`: un clon normal ya trae el proyecto completo.
 
 ```bash
-git branch --show-current     # debe imprimir: chore/foundation
+git branch --show-current     # debe imprimir: main
 ```
 
 ### 2.3 Los 5 comandos
@@ -206,7 +198,8 @@ Abre **http://localhost:5173** en el navegador. Deberías ver:
 - el título de la incidencia de demo, **Fuga de agua en el baño**, con su descripción;
 - el selector de rol (**Inquilina** / **Técnica**);
 - el bloque **Incidencia** con estado, técnica y fecha de la visita;
-- el botón **Entrar a la videollamada** (habilitado; la llamada es C3/C4).
+- el botón **Entrar a la videollamada** (abre la videollamada real si Vonage
+  Video está configurado, ver §13).
 
 Para parar: `Ctrl + C` en esa terminal. **Postgres sigue encendido** (es un
 contenedor en segundo plano); para pararlo, `pnpm db:down`
@@ -256,7 +249,7 @@ Estado: Visita asignada
 Técnica: Técnica Demo
 Visita: 11 de noviembre de 2026, 19:14 · Confirmada
 
-[ Entrar a la videollamada ]   ← habilitado (la llamada llega en C3/C4)
+[ Entrar a la videollamada ]   ← abre la videollamada (§13)
 ```
 
 Si en su lugar aparece **«No se pudo cargar la incidencia»** en rojo, el backend
@@ -278,8 +271,12 @@ curl http://localhost:3000/api/health
 ### 5.3 La base de datos está conectada
 
 ```bash
-curl http://localhost:3000/api/incidents/inc_demo
+curl http://localhost:3000/api/incidents/inc_demo \
+  -H "X-User-Id: usr_tenant_demo" -H "X-User-Role: TENANT"
 ```
+
+Sin las cabeceras del login simulado responde `401`, y con un usuario que no
+participa en la incidencia, `403` (E0-05).
 
 Devuelve un JSON largo con `"id":"inc_demo"`, `"status":"VISIT_ASSIGNED"`, los
 datos de la inquilina, técnica y gestora, la visita `CONFIRMED` y la sesión de
@@ -310,7 +307,7 @@ del `tail` sin afectar a la app.
 - [ ] `pnpm dev` muestra `backend listening ... port: 3000`
 - [ ] `pnpm dev` muestra `Local: http://localhost:5173/`
 - [ ] Navegador en `:5173` → muestra la incidencia `inc_demo` (no un error)
-- [ ] `curl :3000/api/incidents/inc_demo` devuelve `inc_demo`
+- [ ] `curl :3000/api/incidents/inc_demo` (con las cabeceras de §5.3) devuelve `inc_demo`
 - [ ] `curl :5173/api/health` devuelve `"status":"ok"`
 
 ---
@@ -329,13 +326,21 @@ homefix-connect/
 │   ├── prisma/schema.prisma  ← definición de las tablas
 │   ├── src/index.ts          ← arranca el servidor en el puerto 3000
 │   ├── src/app.ts            ← rutas y middlewares de Express
-│   ├── src/routes/           ← endpoints (/api/health, /api/incidents/:id)
+│   ├── openapi.yaml          ← contrato de la API (fuente de verdad)
+│   ├── src/routes/           ← endpoints (un archivo por recurso, ver §16)
+│   ├── src/services/         ← lógica de negocio y clientes de Vonage
+│   ├── src/repositories/     ← acceso a datos (Prisma)
+│   ├── src/middleware/       ← firma de webhooks y rate limit
 │   ├── src/db/seed.ts        ← datos de demo
 │   └── logs/app.jsonl        ← logs generados al ejecutar
 │
 ├── frontend/
 │   ├── index.html            ← la página que sirve Vite
-│   └── src/App.tsx           ← la pantalla "Homefix Connect"
+│   └── src/
+│       ├── pages/IncidentDetail.tsx ← la pantalla de la incidencia
+│       ├── components/       ← JoinButton, VideoCall, FinishToast
+│       ├── hooks/            ← useIncident, useVideoToken, useVideoCall…
+│       └── api/              ← cliente fetch + tipos generados de OpenAPI
 │
 └── docs/                     ← definición del MVP, plan, arquitectura, esta guía
 ```
@@ -510,7 +515,7 @@ Si aparece `homefix-db` en `Up`, `pnpm db:down` debería quitarlo. Si está en
 | La web en `:5173` no carga | Vite no arrancó | Revisa la salida de `pnpm dev:frontend` |
 | `npm ERR!` al instalar | Usaste `npm` en vez de `pnpm` | Borra `package-lock.json` y usa `pnpm install` |
 | `Ignored build scripts` al instalar | pnpm 10+ bloquea scripts por seguridad | `pnpm approve-builds --all` y repite |
-| `git branch` dice `main` | Clonaste y no cambiaste de rama | `git checkout chore/foundation` |
+| `401` «Faltan las cabeceras X-User-Id / X-User-Role» (o `400` en los endpoints del extendido) | Llamaste a la API sin el login simulado | Añade `-H "X-User-Id: …" -H "X-User-Role: …"` (§16) |
 
 ---
 
@@ -540,16 +545,25 @@ Si aparece `homefix-db` en `Up`, `pnpm db:down` debería quitarlo. Si está en
 
 ---
 
-## 12. Lo que este esqueleto todavía NO hace
+## 12. Qué hace y qué no hace todavía (28/11/2026)
 
-Es importante no confundir «levanta» con «funciona el MVP»:
+Es importante no confundir «levanta» con «funciona todo»: el vídeo y los SMS
+necesitan credenciales de Vonage (§13 y §14).
 
-- ❌ No hay videollamada (Vonage Video): carriles `A2-A5` y `C3-C4`.
-- ❌ No hay envío de SMS (Vonage Messages): carriles `B1-B5`.
-- ❌ No hay login: el MVP usa cabeceras simuladas `X-User-Id` / `X-User-Role`.
-- ✅ Lo que sí hay: monorepo, base de datos, seed, API de salud, endpoint de
-  lectura de incidencia y pantalla de detalle que muestra la incidencia y el
-  estado de la visita. El botón de la videollamada aún no conecta.
+- ✅ Videollamada 1-a-1 real (Vonage Video): cambio de cámara, botón **Colgar**
+  y, si cuelga una parte, la otra sigue en la llamada con el aviso «La otra
+  persona se ha desconectado».
+- ✅ Al terminar la sesión (`sessionDestroyed`), 2 SMS (gestora e inquilina),
+  una sola vez por destinataria, y la visita pasa a `COMPLETED`.
+- ✅ Backend del MVP Extended: estado de la visita por la técnica, estados de
+  los SMS (`/webhooks/message-status`), notificaciones de la incidencia y cierre
+  por la gestora (§16).
+- ❌ No hay login: se simula con las cabeceras `X-User-Id` / `X-User-Role`.
+- ⏳ Pendiente en la UI (solo se puede probar con `curl`, §16):
+  - #69 (E1-03) botones de la técnica «Completada» / «No completada».
+  - #60 (E0-01) tras colgar, mostrar «Visita realizada» sin recargar.
+  - #76 (E4-01) toast según el estado real de los SMS.
+  - #75 (E3-03) vista de la gestora (solo lectura + cerrar incidencia).
 
 El plan completo de tareas está en [`TASKS.md`](./TASKS.md) y el alcance del MVP
 en [`MVP_DEFINITION.md`](./MVP_DEFINITION.md).
@@ -656,6 +670,12 @@ En el panel de Vonage → *Applications* → tu aplicación → *Edit* → **Vid
 
 El secreto de Video se configura **aquí, en la aplicación**, no en *API Settings*.
 
+**Opcional — estados de los SMS (E2-01):** en la misma aplicación, capacidad
+**Messages** → *Status URL*:
+`https://xxxx.ngrok-free.dev/api/webhooks/message-status`. Con él, las
+`Notification` pasan de `QUEUED` a `SUBMITTED`/`DELIVERED`/`FAILED`.
+⚠️ A 28/11 este callback está probado con tests, **no con Vonage real**.
+
 En el `.env` de la raíz:
 
 ```bash
@@ -686,7 +706,9 @@ Comprueba en **Incident** que `inc_demo` está en `VISIT_ASSIGNED`.
    micrófono).
 3. Pestaña 2: rol **Técnica** → *Entrar a la videollamada*.
 4. Las dos ponen «Conectado» y ven su vídeo y el de la otra.
-5. **Cuelga cerrando las dos pestañas** (no hay botón de colgar).
+5. **Cuelga con el botón «Colgar»** en las dos pestañas (o cerrándolas). Si
+   cuelga solo una, la otra sigue en la llamada con el aviso «La otra persona
+   se ha desconectado».
 6. **Espera 1 minuto**: Vonage manda `sessionDestroyed` 60 s después de que se
    vaya la última persona.
 
@@ -697,7 +719,8 @@ Comprueba en **Incident** que `inc_demo` está en `VISIT_ASSIGNED`.
 | Consola de ngrok `http://127.0.0.1:4040` | Varios `POST /api/webhooks/video-events` → `200 {"status":"ignored"}` y uno con `"event": "sessionDestroyed"` → `200 {"status":"processed"}` |
 | Prisma Studio → **VideoSession** | `status = ENDED` y `endedAt` relleno |
 | Prisma Studio → **Incident** | `status = VIDEO_COMPLETED` |
-| Prisma Studio → **Notification** | 2 filas `post_visit` en `QUEUED` con `providerMessageId` y `error` vacío |
+| Prisma Studio → **Visit** | `status = COMPLETED` y `completedAt` relleno (E1-04) |
+| Prisma Studio → **Notification** | 2 filas `post_visit` en `QUEUED` con `providerMessageId` y `error` vacío. Pasan a `SUBMITTED`/`DELIVERED` solo si configuras el callback de Messages (§14.3, opcional) |
 | Tu móvil | 2 SMS «Visita realizada para la incidencia «Fuga de agua en el baño»…». Llegan desde un número genérico, no desde «HomeFix»: Vonage cambia el remitente. Con cuenta de prueba llevan «[FREE SMS DEMO, TEST MESSAGE]» |
 
 Opcional: en la consola de ngrok, *Replay* sobre el `sessionDestroyed` debe
@@ -726,3 +749,109 @@ tocan mientras no cierres ngrok.
 | Callback → `401` | El secreto del `.env` no es el de la aplicación | Vuelve a copiarlo de *Edit → Video* |
 | `Notification` en `FAILED` | Remitente vacío o no aceptado, sin saldo, o número no verificado en cuenta de prueba (error 29 «Non White-listed Destination») | Mira `error` en la `Notification` y revisa 14.1 |
 | `409` al entrar a la llamada | La incidencia ya está en `VIDEO_COMPLETED` | `pnpm db:reset` (14.7) |
+
+---
+
+## 15. Guion de demo
+
+Hay **dos demos**. En el guion conviene decir en voz alta qué parte es UI y qué
+parte es backend.
+
+### 15.1 Demo del camino feliz (solo vídeo)
+
+Necesita solo §13 (`VONAGE_APPLICATION_ID` + `private.key`).
+
+1. `pnpm db:reset` → incidencia `VISIT_ASSIGNED`, visita `CONFIRMED`, sesión
+   `PENDING`.
+2. `pnpm dev` y abre **dos pestañas** en `http://localhost:5173`.
+3. Pestaña 1: rol **Inquilina** → *Entrar a la videollamada*. Pestaña 2: rol
+   **Técnica** → *Entrar a la videollamada*.
+4. Enseña el vídeo en las dos direcciones y el **cambio de cámara**.
+5. Cuelga en una pestaña con **Colgar**: la otra sigue en la llamada con el
+   aviso «La otra persona se ha desconectado».
+6. Cuelga también la otra.
+
+### 15.2 Demo completa (vídeo + SMS + cierre automático)
+
+Además de §13, prepara **antes** (§14):
+
+- [ ] `VONAGE_SIGNATURE_SECRET` relleno (si está vacío, el webhook responde `500`
+      y la visita no se cierra).
+- [ ] `VONAGE_MESSAGES_FROM` relleno (si está vacío, no se envía ningún SMS).
+- [ ] Teléfonos de prueba **verificados** en `User.phone` (el seed trae
+      `+3460000000X`, §14.4). Tras cada `pnpm db:reset` hay que volver a ponerlos.
+- [ ] ngrok arrancado y su URL en el dashboard de Vonage (§14.3).
+
+Mismos pasos que 15.1 y, al colgar las dos, **esperar ~1 minuto** (Vonage manda
+`sessionDestroyed` 60 s después): llegan los 2 SMS y la incidencia pasa a
+`VIDEO_COMPLETED`. Ya se probó con SMS reales en la I1 (24/11/2026).
+
+### 15.3 Demo mixta (UI para el vídeo + `curl` para el extendido)
+
+Mientras no estén #69, #60, #76 y #75 en la UI, los endpoints del MVP Extended se
+enseñan con los `curl` de §16, después de la llamada de 15.1.
+
+---
+
+## 16. Endpoints de la API con `curl`
+
+Todos bajo `http://localhost:3000/api`. El contrato completo está en
+[`backend/openapi.yaml`](../backend/openapi.yaml). Usuarios del seed:
+
+| Rol | `X-User-Id` | `X-User-Role` |
+|---|---|---|
+| Inquilina | `usr_tenant_demo` | `TENANT` |
+| Técnica | `usr_technician_demo` | `TECHNICIAN` |
+| Gestora | `usr_manager_demo` | `MANAGER` |
+
+> **PowerShell:** usa `curl.exe` (no `curl`), todo en una línea, y escapa las
+> comillas del JSON: `-d '{\"status\":\"COMPLETED\"}'`.
+
+| Método y ruta | Quién | Para qué |
+|---|---|---|
+| `GET /health` | cualquiera | Comprobar que el backend vive |
+| `GET /incidents/:id` | participantes | Detalle de la incidencia |
+| `POST /video-tokens` | inquilina o técnica | Token de vídeo (crea la sesión la primera vez; con rate limit por usuario) |
+| `POST /incidents/:id/visit-status` | técnica asignada | Marcar la visita `COMPLETED` o `CANCELLED` |
+| `GET /incidents/:id/notifications` | participantes | Ver los SMS de la incidencia y su estado |
+| `POST /incidents/:id/close` | gestora asignada | Cerrar la incidencia |
+| `POST /webhooks/video-events` | Vonage (firmado) | Fin de la sesión de vídeo |
+| `POST /webhooks/message-status` | Vonage (firmado) | Estado de entrega de los SMS |
+
+### 16.1 La técnica marca la visita
+
+Necesita que alguien haya entrado ya a la videollamada (sesión no `PENDING`).
+
+```bash
+curl -X POST http://localhost:3000/api/incidents/inc_demo/visit-status \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: usr_technician_demo" -H "X-User-Role: TECHNICIAN" \
+  -d '{"status":"COMPLETED"}'
+```
+
+Respuestas: `200 {"status":"completed", ...}` (envía los SMS post-visita una
+sola vez), `200 {"status":"not_completed"}` con `CANCELLED`,
+`200 {"status":"unchanged"}` si ya estaba así; `403` si no es la técnica
+asignada; `409` si la incidencia está cerrada, no hay sesión de vídeo o la visita
+no está confirmada.
+
+### 16.2 Ver las notificaciones
+
+```bash
+curl http://localhost:3000/api/incidents/inc_demo/notifications \
+  -H "X-User-Id: usr_manager_demo" -H "X-User-Role: MANAGER"
+```
+
+Devuelve `{"notifications":[...]}` con destinataria, `status` (`QUEUED`,
+`SUBMITTED`, `DELIVERED`, `FAILED`) y `error`. No incluye teléfonos.
+
+### 16.3 La gestora cierra la incidencia
+
+```bash
+curl -X POST http://localhost:3000/api/incidents/inc_demo/close \
+  -H "X-User-Id: usr_manager_demo" -H "X-User-Role: MANAGER"
+```
+
+Respuestas: `200 {"status":"closed"}`, `200 {"status":"already_closed"}`;
+`403` si no es la gestora asignada; `409 "Report not ready"` si la visita no está
+`COMPLETED`.

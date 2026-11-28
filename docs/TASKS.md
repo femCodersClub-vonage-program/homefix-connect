@@ -1,23 +1,33 @@
-# TASKS — Plan de Ejecución Homefix Connect (MVP · 4 semanas restantes)
+# TASKS — Plan de Ejecución Homefix Connect (MVP + MVP Extended)
 
-> **Plazo**: el proyecto empezó hace 2 semanas; **quedan 4 semanas**.
+> **Plazo**: piloto FemCoders Club × Vonage, hasta el 18/12/2026. El plan de
+> oleadas de §4–§9 es el original; el estado real está en §0.
 > **Objetivo**: tener en local, lo antes posible, una **videollamada 1-a-1 con Vonage Video** y, al colgar, **2 SMS con Vonage Messages**. Backend-first; frontend mínimo.
 >
 > **Referencias**: [`MVP_DEFINITION.md`](./MVP_DEFINITION.md) · [`SDD_PLAN.md`](./SDD_PLAN.md) · [`SDD_FRAMEWORK.md`](./SDD_FRAMEWORK.md) · [`AGENTS.md`](../AGENTS.md) · [`ARCHITECTURE.md`](./ARCHITECTURE.md) · [`LOCAL_SETUP.md`](./LOCAL_SETUP.md)
 
 ---
 
-## 0. Estado actual (2026-11-16)
+## 0. Estado actual (2026-11-28)
 
-| Hecho | Dónde |
-|---|---|
-| **T0** monorepo, **T2** Prisma + Docker + seed, **X2** CI | PR #27 (`chore/foundation`) — CI verde |
-| **T1** contrato OpenAPI, **X1** interfaces + stubs, **X3** firma JWT de webhooks | PR #31, #30, #32 |
-| Decisiones de alcance (sesión lazy, `message.status` post-MVP, C1 con `openapi-typescript`) | PR #34 |
-| **C2** pantalla de detalle de incidencia | PR #33 (revisada, pendiente de merge) |
-| **D-01** `AGENTS.md` (raíz + capas) y **D-02** `ARCHITECTURE.md` v0 | rama `docs/foundation-docs` |
+| Bloque | Tareas | PR | Estado |
+|---|---|---|---|
+| Base | **T0** monorepo, **T2** Prisma + Docker + seed, **X2** CI, **T1** OpenAPI, **X1** interfaces, **X3** firma JWT | #27, #31, #30, #32 | ✅ |
+| Docs y alcance | **D-01** `AGENTS.md`, **D-02** `ARCHITECTURE.md`, decisiones de alcance, A1 absorbida | #28, #34, #35 | ✅ |
+| Vídeo backend | **A2**, **A3**, **A4**, **A5** | #40, #36, #48, #50 | ✅ |
+| SMS backend | **B1**, **B2**, **B3**, **B5** | #43, #44, #47, #49 | ✅ |
+| Frontend MVP | **C1**, **C2**, **C3**, **C4**, **C5**, **C6**, **C7**, **C8** | #39, #33, #42, #45, #51, #90, #91, #58 | ✅ |
+| Integración y CI | **I1** E2E manual con Vonage real, Postgres en CI, typecheck de tests | #52, #54, #56 | ✅ |
+| MVP Extended · E0 | **E0-02**, **E0-03**, **E0-04**, **E0-05**, **E0-06** | #79, #92, #78, #80, #81 | ✅ |
+| MVP Extended · backend | **E1-01**, **E1-02**, **E1-04**, **E2-01**, **E2-02**, **E3-01**, **E3-02**, **E4-02** | #77, #85 (incluye #87), #86, #84, #89, #88, #83 | ✅ |
+| Pendiente · frontend | **E0-01** #60, **E1-03** #69, **E3-03** #75, **E4-01** #76 | — | ⏳ |
+| Pendiente · docs | **E0-07** #66 | este PR | 🔄 |
 
-**Siguiente fila de la cola**: `A2` (`VideoService` real), `B1` y `C1`.
+**I2** (#24) se cerró: su alcance pasó a E0-03 y E0-04. **B4** (#15) se hizo como
+**E2-01**.
+
+**Siguiente**: terminar lo que falta para la demo (las 4 issues de frontend) y
+preparar el entorno de la demo completa (ver [`LOCAL_SETUP.md` §15](./LOCAL_SETUP.md#15-guion-de-demo)).
 **A1 no existe como tarea**: se absorbió en A2 (ver §6).
 
 > **Actualización 27/11:** C7 (alternar cámara) entra en el MVP; antes estaba
@@ -97,12 +107,12 @@ Solo estas son **dependencia dura**. Todas pequeñas.
 |----|-------|------|--------|------------|
 | **A2** | `VideoService` real: `createSession` + `generateToken` (Vonage Video) | S | fase-1, backend-video | T1, T2 |
 | **A3** | `POST /video-tokens` (validaciones 403/409; crea la sesión si no tiene id) | S | fase-1, backend-video | A2 |
-| **A4** | `POST /webhooks/video-events` (`session.end`; 400 si el id no existe, idempotente, 2 SMS una sola vez) | S | fase-1, backend-video | A2, X1, X3 |
+| **A4** | `POST /webhooks/video-events` (`sessionDestroyed`; 400 si el id no existe, idempotente, 2 SMS una sola vez) | S | fase-1, backend-video | A2, X1, X3 |
 | **A5** | Tests video (unit + contract) | S | fase-1, backend-video, test | A3, A4 |
 | **B1** | Cliente Vonage Messages (wrapper) | S | fase-1, backend-messaging | T1, T2 |
 | **B2** | `MessagingService.sendSms` + plantilla post-visita | S | fase-1, backend-messaging | B1 |
 | **B3** | `sendPostVisit` + registros `Notification` | S | fase-1, backend-messaging | B2, X1 |
-| **B4** | *(post-MVP)* `POST /webhooks/message-status` | S | post-mvp, backend-messaging | B2 |
+| **B4** | `POST /webhooks/message-status` — hecho como **E2-01** (#86) en el MVP Extended | S | backend-messaging | B2 |
 | **B5** | Tests messaging (unit + contract) | S | fase-1, backend-messaging, test | B3 |
 
 > **A1 está absorbida por A2.** No hay tarea «A1» ni issue abierto: `createSession`
@@ -184,6 +194,12 @@ main (protegida)
  └── docs/D-01-agents
 ```
 
+**Ramas apiladas (stacked):** si una tarea depende de otra que aún no está en
+`main`, la rama sale de la rama de la tarea padre y su PR apunta a esa rama. Al
+mergear el padre, GitHub no reapunta solo el PR hijo si la rama base no se borra:
+hay que cambiar la base del hijo a `main` (botón *Edit* junto al título) y
+actualizar la rama si hace falta. Ejemplo: E1-02 (#85) salió de E4-02 (#83).
+
 ### Commits (Conventional Commits)
 ```
 feat(video): generate Vonage token endpoint
@@ -213,14 +229,17 @@ Decisiones tomadas en el refinamiento y que aplican a las tareas siguientes:
 - **Firma de webhooks Vonage**: JWT **HS256** con `payload_hash` del cuerpo
   original (X3). No es un HMAC plano; no se acepta ningún otro algoritmo.
 - **Replay fuera de alcance**: no se validan `iat`/`exp`/`jti`. A cambio, **A4
-  debe ser idempotente**: un `session.end` repetido no reenvía los SMS.
+  debe ser idempotente**: un `sessionDestroyed` repetido no reenvía los SMS.
+  Desde E4-02 la idempotencia es por destinataria, con una restricción única en
+  `Notification`.
 - **Sesión de vídeo**: se crea en el **primer acceso** a `POST /video-tokens`
   (A2/A3) y se persiste en `VideoSession.vonageSessionId`. No hay paso manual en
   el panel de Vonage ni id precreado en el seed. A3 añade un guard para que dos
   peticiones simultáneas no creen dos sesiones.
-- **Entrega de SMS (post-MVP)**: el webhook `message.status` no entra en el MVP;
-  las `Notification` se quedan en `QUEUED`. El enum `NotificationStatus` se
-  mantiene por si se retoma.
+- **Entrega de SMS**: en el MVP las `Notification` se quedaban en `QUEUED`. En el
+  MVP Extended, E2-02 (#84) y E2-01 (#86) añaden el webhook
+  `POST /api/webhooks/message-status`, que las pasa a `SUBMITTED`, `DELIVERED` o
+  `FAILED`.
 - **`gen:types`**: se implementa en C1 con `openapi-typescript` y la salida se
   commitea (nadie necesita generarla para arrancar). Al ser una dependencia
   nueva, C1 incluye su ADR en `docs/ARCHITECTURE.md`.
@@ -252,14 +271,14 @@ Decisiones tomadas en el refinamiento y que aplican a las tareas siguientes:
 T0 + T1 + T2 + X1 + X3  (semana 1)
       │
       ├─ A2 → A3 → A4 → A5        (video backend)
-      ├─ B1 → B2 → B3 → B5        (SMS backend; B4 es post-MVP)
+      ├─ B1 → B2 → B3 → B5        (SMS backend; B4 → E2-01 en el Extended)
       └─ C1 → C2 → C3 → C4 → C5 → C6 (frontend)
       │
       ▼
 I1 (integración real con ngrok) → DEMO
 ```
 
-**Resultado**: dos pestañas (inquilina + técnica) entran a la videollamada 1-a-1; al colgar, `session.end` dispara 2 SMS reales y el frontend muestra "Visita finalizada".
+**Resultado** (verificado en I1, 24/11/2026): dos pestañas (inquilina + técnica) entran a la videollamada 1-a-1; al colgar, `sessionDestroyed` (~1 min después) dispara 2 SMS reales y el frontend muestra «Visita finalizada. Notificaciones enviadas a gestora e inquilina.». Guion de la demo: [`LOCAL_SETUP.md` §15](./LOCAL_SETUP.md#15-guion-de-demo).
 
 ---
 

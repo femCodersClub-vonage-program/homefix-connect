@@ -87,6 +87,8 @@ se añaden sin un ADR aprobado.
 | `pnpm test` | Vitest en ambos workspaces |
 | `pnpm --filter backend test` | Solo tests del backend |
 | `pnpm --filter frontend test` | Solo tests del frontend |
+| `pnpm --filter backend test:integration` | Integración contra PostgreSQL real (necesita `pnpm db:up`) |
+| `pnpm gen:types` | Regenera los tipos del frontend desde `backend/openapi.yaml` |
 | `pnpm build` | Compila backend y frontend |
 | `pnpm gen:types` | Genera tipos del frontend desde `backend/openapi.yaml` |
 | `pnpm db:up` / `pnpm db:down` | Arranca / para Postgres (conserva datos) |
@@ -217,7 +219,8 @@ Commits pequeños y con un propósito. Nada de `wip`, `fixes` ni `varios cambios
   4. **Decisiones de especificación** — qué se completó del issue y por qué.
   5. **Riesgos o pendientes** — lo que queda fuera de este PR.
 - Requisitos para mergear: **CI verde + 1 approval**.
-- Merge: **squash**. La rama se borra después.
+- Merge: **squash**. La rama se borra después, salvo si tiene PR apilados encima:
+  primero se cambia la base de esos PR a `main` (ver `docs/TASKS.md` §11, *Ramas apiladas*).
 - Si el PR cambia `openapi.yaml` o `schema.prisma`, decirlo explícitamente en la
   descripción y pedir revisión de otra persona.
 
@@ -288,7 +291,7 @@ El repositorio cuenta con skills instaladas localmente para asistir el desarroll
 | Unitario | Vitest | `backend/src/__tests__/`, `backend/tests/unit/` y `frontend/src/**/*.test.ts(x)` | `pnpm test` |
 | Contrato | Vitest + Supertest | `backend/tests/contract/` | `pnpm test` |
 | Integración | Vitest + Supertest + Postgres real | `backend/tests/integration/` | `pnpm --filter backend test:integration` (en local necesita `pnpm db:up`) |
-| E2E | Playwright | `frontend/tests/e2e/` | Flujo completo (I1) |
+| E2E | Manual con Vonage real | — | Flujo completo (I1): `docs/LOCAL_SETUP.md` §14 |
 
 **En la CI** (`.github/workflows/ci.yml`) corren unitarios, contrato e integración: `pnpm test`
 y, aparte, `test:integration` contra un servicio Postgres (`homefix_test`).
@@ -334,7 +337,7 @@ Reglas:
 
 - Modificar `backend/openapi.yaml` o `backend/prisma/schema.prisma`.
 - Escribir specs, arquitectura o ADRs (`docs/ARCHITECTURE.md`).
-- Escribir contract tests (Pact) o E2E (Playwright).
+- Escribir contract tests o E2E.
 - Añadir dependencias nuevas.
 - Cambiar el alcance del MVP o inventar requisitos que no están en
   `docs/MVP_DEFINITION.md`.

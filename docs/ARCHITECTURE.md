@@ -4,7 +4,7 @@
 > que nos gustaría tomar. Se actualiza **en el mismo PR** que introduce el cambio
 > arquitectónico, no en un documento aparte.
 >
-> Última revisión: 2026-11-10 · Alcance: [`MVP_DEFINITION.md`](./MVP_DEFINITION.md)
+> Última revisión: 2026-11-28 · Alcance: [`MVP_DEFINITION.md`](./MVP_DEFINITION.md)
 > · Tareas: [`TASKS.md`](./TASKS.md) · Proceso: [`AGENTS.md`](../AGENTS.md)
 
 ---
@@ -47,8 +47,8 @@ flowchart LR
   BE -- "Server SDK: crear sesión y tokens" --> VV
   BE -- "Server SDK: enviar SMS" --> VM
   FE -- "Web SDK: WebRTC (media P2P)" --> VV
-  VV -. "webhook session.end" .-> BE
-  VM -. "webhook message.status (post-MVP)" .-> BE
+  VV -. "webhook sessionDestroyed (Session Monitoring)" .-> BE
+  VM -. "webhook message-status" .-> BE
 ```
 
 **Lectura clave:** la **media** del vídeo no pasa por el backend (va por WebRTC
@@ -76,21 +76,24 @@ sequenceDiagram
   F->>V: Conecta con el token (WebRTC)
   Note over T,V: Inquilina y técnica se ven y se oyen
 
-  T->>V: Cuelga
-  V-->>B: webhook session.end (firma)
-  B->>DB: video ENDED · incidencia VIDEO_COMPLETED
-  B->>M: Enviar SMS a gestora e inquilina
+  T->>V: Cuelga (botón «Colgar»)
+  V-->>B: webhook sessionDestroyed (~1 min, firma JWT)
+  B->>DB: video ENDED · visita COMPLETED · incidencia VIDEO_COMPLETED
+  B->>M: Enviar SMS a gestora e inquilina (una vez por destinataria)
   M-->>B: messageId
   B->>DB: 2 Notification en QUEUED
-  M-->>B: webhook message.status (post-MVP)
-  B->>DB: Notification DELIVERED (post-MVP)
+  M-->>B: webhook message-status (firma JWT)
+  B->>DB: Notification SUBMITTED / DELIVERED / FAILED
   F->>B: GET /api/incidents/:id
   B-->>F: estado VIDEO_COMPLETED
   F->>T: Toast "Visita finalizada"
 ```
 
-> Los paths definitivos los fija **T1** en `backend/openapi.yaml`. Este diagrama
-> describe el flujo acordado, no congela URLs ni payloads.
+> Los paths y payloads están en `backend/openapi.yaml`. MVP Extended: la técnica
+> también puede marcar la visita (`POST /api/incidents/:id/visit-status`), la
+> gestora consulta los SMS (`GET /api/incidents/:id/notifications`) y cierra la
+> incidencia (`POST /api/incidents/:id/close`). Ver
+> [`MVP_EXTENDED.md`](./MVP_EXTENDED.md).
 
 ---
 
@@ -207,7 +210,7 @@ sequenceDiagram
 ### ADR-012 — Sin colas ni Redis: SMS síncrono con estado en BD
 
 - **Contexto:** son 2 SMS por visita en una demo local.
-- **Decisión:** el webhook `session.end` envía los SMS en la misma petición y
+- **Decisión:** el webhook `sessionDestroyed` envía los SMS en la misma petición y
   persiste el estado en `Notification`.
 - **Consecuencias:** menos piezas y menos fallos. Si Vonage tarda o falla, la
   petición tarda o registra `FAILED`; no hay reintento automático (ver §7).
@@ -224,6 +227,35 @@ sequenceDiagram
   cambio, hay que regenerar y commitear al cambiar el contrato, y el archivo
   generado añade ruido al diff. Se descartan `openapi-fetch`/`orval` por
   KISS/YAGNI.
+
+### ADR-014 — Idempotencia del SMS post-visita por restricción única
+
+- **Contexto:** comprobar «ya existe una `Notification`» y después crearla no es
+  atómico: dos webhooks simultáneos podían enviar el SMS dos veces (B3 Q6).
+- **Decisión:** `@@unique([incidentId, template, recipientId])` en `Notification`;
+  un conflicto (`P2002`) se trata como `ALREADY_SENT` (E4-02, #83).
+- **Consecuencias:** un SMS por destinataria aunque el webhook llegue repetido o a
+  la vez. Un SMS que falló no se reintenta.
+
+### ADR-015 — Rate limit de tokens de vídeo por usuario y en memoria
+
+- **Contexto:** se podían pedir tokens sin límite mientras la visita estuviera
+  `CONFIRMED`. Con ngrok todas las peticiones llegan desde la misma IP.
+- **Decisión:** límite por `X-User-Id`, ventana fija y store en memoria del
+  proceso; configurable con `VIDEO_TOKENS_RATE_LIMIT_MAX` (10) y
+  `VIDEO_TOKENS_RATE_LIMIT_WINDOW_MS` (60000) (E0-04, #78).
+- **Consecuencias:** sin Redis ni dependencias nuevas. Solo vale con una
+  instancia del backend; se reinicia al reiniciar el proceso.
+
+### ADR-016 — El webhook de fin de sesión completa la visita (fallback)
+
+- **Contexto:** en el MVP Extended la técnica marca la visita, pero puede no
+  hacerlo.
+- **Decisión:** si llega `sessionDestroyed` con la visita aún `CONFIRMED` y la
+  sesión `ACTIVE`, el backend la marca `COMPLETED` y envía los SMS (E1-04, #87).
+  La técnica puede corregirla a «No completada» mientras no esté `CLOSED`.
+- **Consecuencias:** la incidencia nunca se queda abierta por olvido; a cambio,
+  cualquier fin de sesión cuenta como visita realizada.
 
 ---
 
@@ -246,17 +278,17 @@ sequenceDiagram
 - **Cómo se consulta:** `tail -f`, `jq`, `grep`.
 - **Fuera de alcance:** métricas, trazas, dashboards, alertas.
 
-## 7. Pendiente de decidir (no inventar antes de tiempo)
+## 7. Decisiones abiertas y ya tomadas
 
 | Tema | Se decide en |
 |---|---|
-| Contrato exacto de endpoints y payloads | **T1** (`openapi.yaml`) |
-| Forma de los services (clases vs funciones, inyección) | **A2** |
-| Idempotencia de webhooks (dedupe por `messageId`/`sessionId`) | **A4/B4** |
-| Reintentos de SMS y fallback si Vonage falla | **B3/B5** |
-| Rate limiting y validación de origen de webhooks | **I2** |
-| Reconexión de vídeo y cierre ordenado de la UI | **C4/I2** |
-| ¿Router en el frontend o una sola pantalla? | **C2** |
+| Contrato exacto de endpoints y payloads | ✅ `backend/openapi.yaml` (T1, ampliado en E1-01) |
+| Forma de los services (clases vs funciones, inyección) | ✅ clases con dependencias inyectadas en `createApp()` (A2) |
+| Idempotencia de webhooks (dedupe por `messageId`/`sessionId`) | ✅ A4 + E0-02 (sesión) · E4-02 (SMS, ADR-014) |
+| Reintentos de SMS y fallback si Vonage falla | ✅ sin reintentos: `FAILED` (B3) |
+| Rate limiting y validación de origen de webhooks | ✅ E0-04 (ADR-015) · firma JWT en todos los webhooks (X3) |
+| Reconexión de vídeo y cierre ordenado de la UI | E0-03 (#92) ✅ · E0-01 (#60) ⏳ |
+| ¿Router en el frontend o una sola pantalla? | ✅ una sola pantalla con `?incidentId=` (C2) |
 | Migraciones de Prisma (cuando exista entorno compartido) | Post-MVP |
 
 ## 8. Riesgos

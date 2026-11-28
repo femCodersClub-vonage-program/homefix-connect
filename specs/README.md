@@ -6,7 +6,6 @@ Este directorio almacena los artefactos producidos por el flujo de **Spec-Driven
 
 ```text
 specs/
-├── project-context.md          # Contexto general del proyecto (generado por sdd-01-project-discovery)
 ├── README.md                   # Este archivo
 └── features/                   # Especificaciones por tarea/issue
     └── <ID-tarea>-<slug>/

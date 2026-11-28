@@ -22,27 +22,40 @@ backend/
 │   ├── lib/
 │   │   ├── logger.ts         # pino → logs/app.jsonl
 │   │   ├── rawBody.ts        # guarda el cuerpo original (firma de webhooks)
-│   │   └── vonageSignature.ts # verifica el JWT firmado de Vonage
+│   │   ├── vonageSignature.ts # verifica el JWT firmado de Vonage
+│   │   └── vonage-errors.ts  # errores tipados de Vonage Messages (B1)
 │   ├── middleware/
-│   │   └── verifyVonageSignature.ts # 401 si el webhook no viene de Vonage (X3)
+│   │   ├── verifyVonageSignature.ts # 401 si el webhook no viene de Vonage (X3)
+│   │   └── rateLimitByUser.ts       # 429 por X-User-Id en POST /video-tokens (E0-04)
 │   ├── db/
 │   │   ├── client.ts         # instancia única de PrismaClient
 │   │   └── seed.ts           # datos de demo (IDs fijos)
-│   ├── services/             # X1: contratos + stubs en memoria
-│   │   ├── video.service.ts       # VideoService (A2)
-│   │   └── messaging.service.ts   # MessagingService (B1/B2)
-│   ├── repositories/         # X1: acceso a datos + stubs en memoria
-│   │   ├── incident.repo.ts       # IncidentRepo
-│   │   └── video-session.repo.ts  # VideoSessionRepo (A2/A3/A4)
-│   └── routes/               # un archivo por recurso
-│       ├── health.ts         # GET /api/health
-│       └── incidents.ts      # GET /api/incidents/:id (repo inyectado, 401/403: E0-05)
+│   ├── services/             # lógica de negocio
+│   │   ├── video.service.ts             # interfaz VideoService (X1)
+│   │   ├── vonage-video.service.ts      # implementación con Vonage Video (A2)
+│   │   ├── messaging.service.ts         # SMS post-visita (B1/B2/B3, E4-02)
+│   │   ├── visit-status.service.ts      # estado de la visita (E1-02, E1-04)
+│   │   ├── notification-status.service.ts # estados de SMS (E2-02)
+│   │   └── close-incident.service.ts    # cierre por la gestora (E3-02)
+│   ├── repositories/         # interfaz + implementación Prisma
+│   │   ├── incident.repo.ts / prisma-incident.repo.ts
+│   │   ├── notification.repo.ts / prisma-notification.repo.ts
+│   │   └── video-session.repo.ts / prisma-video-session.repo.ts
+│   └── routes/               # un archivo por recurso (todo bajo /api)
+│       ├── health.ts         # GET /health
+│       ├── incidents.ts      # GET /incidents/:id (401/403: E0-05)
+│       ├── video-tokens.ts   # POST /video-tokens (A3, rate limit E0-04)
+│       ├── video-events.ts   # POST /webhooks/video-events (A4, E0-02, E1-04)
+│       ├── message-status.ts # POST /webhooks/message-status (E2-01)
+│       ├── visit-status.ts   # POST /incidents/:id/visit-status (E1-02)
+│       ├── notifications.ts  # GET /incidents/:id/notifications (E3-01)
+│       └── close-incident.ts # POST /incidents/:id/close (E3-02)
 └── logs/app.jsonl            # generado al ejecutar (ignorado por git)
 ```
 
-`services/` y `repositories/` contienen las interfaces y stubs creados en X1; las
-implementaciones reales llegan con A2/A3/A4 y B1/B2/B3. `webhooks/` se crea
-cuando una tarea lo necesite: no la añadas vacía.
+Las interfaces de X1 siguen en `services/` y `repositories/`; las implementaciones
+reales (Vonage, Prisma) se inyectan en `createApp()` (`app.ts`). Los webhooks son
+rutas normales en `routes/`, protegidas con `verifyVonageSignature()`.
 
 ## 3. Reglas de capas
 

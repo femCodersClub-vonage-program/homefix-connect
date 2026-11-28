@@ -126,3 +126,11 @@ router.post('/webhooks/video-events', verifyVonageSignature(), handler);
   - https://developer.vonage.com/en/getting-started/concepts/webhooks
   - https://developer.vonage.com/en/video/how-tos/verifying-webhooks/index
 - **Un secreto o dos:** Messages usa el secreto de la cuenta y Video el del portal de Video; pueden diferir. Se usa uno (`VONAGE_SIGNATURE_SECRET`) y el middleware acepta el secreto como parámetro, así que añadir un segundo en I1 es un cambio de una línea.
+
+## Actualización posterior (28/11/2026, E0-07)
+
+> Nota añadida al alinear la documentación con `main`. Lo de arriba se mantiene como registro de la tarea.
+
+- `session.end` no existe en Vonage Video: el callback es `sessionDestroyed` (Session Monitoring), ver A4.
+- Las dos rutas ya montan `verifyVonageSignature()`: `/api/webhooks/video-events` (A4, #48) y `/api/webhooks/message-status` (E2-01, #86). Las dos usan el mismo `VONAGE_SIGNATURE_SECRET`.
+- Esta tarea no tiene `01-requirements.md`: se hizo antes de que el flujo SDD lo exigiera.
