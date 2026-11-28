@@ -28,3 +28,11 @@ pnpm --filter backend test:integration     # esperado: 21/21 en verde
 - [x] Schema: `Visit.completedAt`, `Notification.deliveredAt`, `@@unique([incidentId, template, recipientId])`, unique de `providerMessageId`
 - [x] `openapi.d.ts` regenerado en el mismo PR
 - [ ] Revisión aprobada por otra persona (§2.9)
+
+## Actualización posterior (28/11/2026, E0-07)
+
+> Nota añadida al alinear la documentación con `main`. Lo de arriba se mantiene como registro de la tarea.
+
+- Revisado contra `main` (`cafb147`): las 5 rutas, los schemas y las 2 restricciones únicas coinciden con lo mergeado en #77 y #83–#89.
+- Las rutas de incidencia del extendido responden **400** (no 401) si faltan `X-User-Id` / `X-User-Role`; solo `GET /api/incidents/{id}` devuelve 401 (E0-05).
+- Pendiente fuera de esta tarea: el `429` del rate limit de `POST /api/video-tokens` (E0-04) no está documentado en `openapi.yaml`.

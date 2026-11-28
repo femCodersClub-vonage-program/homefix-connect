@@ -55,3 +55,11 @@ Test Files  10 passed (10) · Tests  111 passed (111)
 - A4 (#10): construir `MessagingPostVisitNotifier` con `PrismaNotificationRepo` y llamarlo desde `session.end`.
 - Restricción única contra dos `session.end` simultáneos (Q6, post-MVP).
 - `SUBMITTED` / `DELIVERED` vía webhook `message.status` (B4, post-MVP).
+
+## Actualización posterior (28/11/2026, E0-07)
+
+> Nota añadida al alinear la documentación con `main`. Lo de arriba se mantiene como registro de la tarea.
+
+- En el código el evento de Vonage es `sessionDestroyed`; aquí `session.end` se refiere a ese mismo webhook (ver A4).
+- **Q6 resuelto** en **E4-02** (#83): `@@unique([incidentId, template, recipientId])` en `Notification` y el conflicto `P2002` se trata como `ALREADY_SENT`. Ya no se duplica con dos webhooks simultáneos.
+- **B4** se hizo como **E2-01** (#86) + **E2-02** (#84): `POST /api/webhooks/message-status` pasa las `Notification` a `SUBMITTED` / `DELIVERED` / `FAILED`.

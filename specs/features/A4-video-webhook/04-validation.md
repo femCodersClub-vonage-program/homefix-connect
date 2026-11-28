@@ -53,3 +53,12 @@ Test Files  11 passed (11) · Tests  124 passed (124)
 - I1: probar con un callback real (ngrok) y confirmar que Video firma igual que la X3.
 - `Visit.status = COMPLETED` (Q6, post-MVP).
 - Avisar a Miranda (C5) del retraso de ~1 min.
+
+## Actualización posterior (28/11/2026, E0-07)
+
+> Nota añadida al alinear la documentación con `main`. Lo de arriba se mantiene como registro de la tarea.
+
+- El webhook entró en `backend/openapi.yaml` con **E1-01** (#77): ya no está «fuera de OpenAPI» (Q8).
+- **E0-02** (#79) endurece el cierre por `sessionDestroyed` (orden de cierre de la sesión y `reason` que no cierra nada).
+- **E1-04** (#87, dentro de #85): si la visita sigue `CONFIRMED` con la sesión `ACTIVE`, el webhook la marca `COMPLETED` (resuelve la deuda de Q6).
+- El SMS post-visita es idempotente por destinataria desde **E4-02** (#83).
