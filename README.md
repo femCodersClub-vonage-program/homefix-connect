@@ -22,7 +22,15 @@ La coordinación de una reparación puede requerir varios intercambios entre la 
 
 1. **Entrar a la videollamada** — La inquilina y la técnica acceden a una sala de vídeo 1-a-1 desde el navegador.
 2. **Videollamada** — Ambas se ven y oyen para evaluar la avería.
-3. **Fin de la visita → SMS** — Al colgar, se envían dos SMS automáticos (gestora e inquilina): *"Visita realizada. Cuando el informe esté listo te notificaremos."*
+3. **Fin de la visita → SMS** — Al terminar la sesión de vídeo, se envían dos SMS automáticos (gestora e inquilina), una sola vez por destinataria: *"Visita realizada para la incidencia «{título}» por {técnica}. Cuando el informe esté listo te notificaremos."*
+
+**MVP Extended** ([`docs/MVP_EXTENDED.md`](docs/MVP_EXTENDED.md)) — backend en `main`:
+
+4. **Estado de la visita** — La técnica la marca *Completada* o *No completada*; si el webhook llega antes, la visita se completa sola.
+5. **Estado de los SMS** — El webhook de Vonage Messages actualiza cada notificación (`SUBMITTED` / `DELIVERED` / `FAILED`).
+6. **Cierre** — La gestora cierra la incidencia cuando la visita está completada.
+
+> Pendiente en la UI (se prueba con `curl`, ver [LOCAL_SETUP §16](docs/LOCAL_SETUP.md#16-endpoints-de-la-api-con-curl)): botones de la técnica (#69), «Visita realizada» sin recargar (#60), toast según el estado real de los SMS (#76) y vista de la gestora (#75).
 
 ## 🛠 Stack tecnológico
 
@@ -34,7 +42,7 @@ La coordinación de una reparación puede requerir varios intercambios entre la 
 | **Base de datos** | PostgreSQL 16 (docker-compose local) |
 | **Mensajería** | Vonage Messages API (SMS + webhooks de estado) |
 | **Videollamada** | Vonage Video API (Server SDK + Web SDK) |
-| **Testing** | Vitest (unit), Pact (contract), Supertest (integration), Playwright (e2e) |
+| **Testing** | Vitest (unit y contrato), Supertest, PostgreSQL real en integración; E2E manual (I1) |
 | **Webhooks local** | ngrok |
 | **CI/CD** | GitHub Actions |
 | **Observabilidad** | `pino` → logging a archivo (JSONL) |
@@ -101,6 +109,10 @@ VONAGE_MESSAGES_FROM=
 # Webhooks (ngrok en local: la URL https va en el dashboard de Vonage)
 VONAGE_SIGNATURE_SECRET=
 
+# Rate limit de POST /api/video-tokens por usuario (E0-04)
+VIDEO_TOKENS_RATE_LIMIT_MAX=10
+VIDEO_TOKENS_RATE_LIMIT_WINDOW_MS=60000
+
 # Frontend (solo se exponen las VITE_*)
 VITE_API_BASE_URL=
 ```
@@ -121,7 +133,7 @@ pnpm dev:frontend
 Abre **http://localhost:5173**. Deberías ver la incidencia de demo (`Fuga de agua
 en el baño`), su estado y el botón **Entrar a la videollamada**.
 
-Webhooks locales (a partir de la semana 3, con Vonage real):
+Webhooks locales (con Vonage real, paso a paso en [LOCAL_SETUP §14](docs/LOCAL_SETUP.md#14-prueba-e2e-con-vonage-real-i1)):
 
 ```bash
 ngrok http 3000
@@ -131,8 +143,12 @@ ngrok http 3000
 Comprobar que la base de datos responde:
 
 ```bash
-curl http://localhost:3000/api/incidents/inc_demo
+curl http://localhost:3000/api/incidents/inc_demo \
+  -H "X-User-Id: usr_tenant_demo" -H "X-User-Role: TENANT"
 ```
+
+Sin las cabeceras del login simulado responde `401`. El resto de endpoints y el
+guion de la demo están en [LOCAL_SETUP §15–16](docs/LOCAL_SETUP.md#15-guion-de-demo).
 
 ## 🧪 Testing
 
@@ -144,11 +160,15 @@ pnpm build                        # compila ambos workspaces
 # por workspace
 pnpm --filter backend test
 pnpm --filter frontend test
+
+# integración contra PostgreSQL real (en local necesita pnpm db:up)
+pnpm --filter backend test:integration
 ```
 
-Los tests de contrato (Pact) y E2E (Playwright) se añaden con las tareas **A5**,
-**B5**, **C6** e **I1**; sus scripts (`test:contract`, `test:e2e`) todavía no
-existen.
+`pnpm test` incluye los unitarios y los de contrato (Vitest + Supertest contra
+`openapi.yaml`). La CI ejecuta además la integración con un Postgres de servicio.
+No hay Pact ni Playwright: el E2E con Vonage real (I1) es una prueba manual
+([LOCAL_SETUP §14](docs/LOCAL_SETUP.md#14-prueba-e2e-con-vonage-real-i1)).
 
 ## 📁 Estructura del proyecto
 
@@ -157,8 +177,10 @@ homefix-connect/
 ├── AGENTS.md                      # Guía de trabajo (ramas, commits, IA, tests)
 ├── docs/                          # Documentación cross-cutting
 │   ├── ARCHITECTURE.md            # v0: ADRs + diagramas
-│   ├── LOCAL_SETUP.md             # Cómo levantar y apagar el proyecto
+│   ├── LOCAL_SETUP.md             # Cómo levantar, probar, hacer la demo y apagar
 │   ├── MVP_DEFINITION.md          # Alcance canónico y escenarios Gherkin
+│   ├── MVP_EXTENDED.md            # Alcance del MVP Extended (E0–E4)
+│   ├── PROJECT_STATUS.md          # Estado del proyecto (snapshot)
 │   ├── SDD_PLAN.md                # Metodología SDD
 │   ├── SDD_FRAMEWORK.md           # Guía operativa del framework de skills SDD
 │   └── TASKS.md                   # Plan de tareas y orden de toma
@@ -167,18 +189,22 @@ homefix-connect/
 │   ├── nodejs-* / architecture-*  # Skills técnicas de backend
 │   └── sdd-*                      # 9 skills del flujo SDD
 ├── specs/                         # Artefactos de especificación generados por SDD
-│   ├── project-context.md         # Contexto global del proyecto
-│   └── features/                  # Especificaciones por tarea/issue
+│   └── features/                  # Especificaciones por tarea/issue (requisitos → spec → plan → validación)
 ├── backend/
 │   ├── AGENTS.md                  # Reglas específicas del backend
-│   ├── prisma/schema.prisma       # Modelo de datos (v0)
+│   ├── openapi.yaml               # Contrato de la API (fuente de verdad)
+│   ├── prisma/schema.prisma       # Modelo de datos
 │   ├── src/
 │   │   ├── index.ts               # Arranque (:3000)
 │   │   ├── app.ts                 # Express: middlewares y rutas
 │   │   ├── config/env.ts          # Validación de entorno (zod)
-│   │   ├── lib/logger.ts          # pino → logs/app.jsonl
-│   │   ├── db/                    # PrismaClient + seed
-│   │   └── routes/                # Endpoints
+│   │   ├── lib/                   # logger (pino → logs/app.jsonl), firma de Vonage, raw body
+│   │   ├── middleware/            # verifyVonageSignature, rateLimitByUser
+│   │   ├── routes/                # Un archivo por recurso (incidencias, vídeo, webhooks…)
+│   │   ├── services/              # Lógica de negocio y clientes de Vonage
+│   │   ├── repositories/          # Acceso a datos (Prisma) e interfaces
+│   │   └── db/                    # PrismaClient + seed
+│   ├── tests/                     # contract/ e integration/
 │   └── logs/app.jsonl             # Generado al ejecutar (ignorado por git)
 ├── frontend/
 │   ├── AGENTS.md                  # Reglas específicas del frontend
@@ -186,8 +212,11 @@ homefix-connect/
 │   ├── vite.config.ts             # Proxy /api → :3000 · envDir raíz
 │   └── src/
 │       ├── main.tsx               # QueryClientProvider
-│       ├── App.tsx                # Pantalla de humo
-│       ├── api/http.ts            # Cliente provisional (C1 lo sustituye)
+│       ├── App.tsx                # Monta la pantalla de la incidencia
+│       ├── pages/                 # IncidentDetail
+│       ├── components/            # JoinButton, VideoCall, FinishToast
+│       ├── hooks/                 # useIncident, useVideoToken, useVideoCall, useFinishToast
+│       ├── api/                   # Cliente fetch + generated/ (tipos de openapi-typescript)
 │       └── test/setup.ts
 ├── .github/workflows/ci.yml       # Lint + typecheck + test + build
 ├── docker-compose.yml             # Solo PostgreSQL
@@ -197,14 +226,15 @@ homefix-connect/
 └── .env.example
 ```
 
-> `backend/openapi.yaml` (T1) y las carpetas `services/`, `webhooks/`,
-> `components/` y `pages/` **se crean con sus tareas**. No las añadas vacías.
+> No añadas carpetas vacías «por si acaso»: se crean con la tarea que las necesita.
 
 ## 📚 Documentación
 
 - [Guía de puesta en marcha](./docs/LOCAL_SETUP.md) — Instalar, levantar, comprobar y apagar, paso a paso
 - [AGENTS.md](./AGENTS.md) — Ramas, commits, testing, entorno y constraints para IA
 - [Definición del MVP](./docs/MVP_DEFINITION.md) — Alcance canónico, escenarios Gherkin, APIs Vonage y criterios de aceptación
+- [MVP Extended](./docs/MVP_EXTENDED.md) — Ciclo de la visita, estados de SMS y cierre por la gestora
+- [Estado del proyecto](./docs/PROJECT_STATUS.md) — Snapshot de lo entregado y lo pendiente
 - [Arquitectura v0](./docs/ARCHITECTURE.md) — ADRs, diagramas, seguridad y observabilidad
 - [Framework SDD](./docs/SDD_FRAMEWORK.md) — Flujo operativo de 9 fases y uso de skills asistidas por IA
 - [Plan SDD](./docs/SDD_PLAN.md) — Metodología Specification-Driven Development
@@ -234,5 +264,5 @@ Detalle completo en [`AGENTS.md`](./AGENTS.md).
 ---
 
 **Mentora**: Mariellys Soto
-**Plazo**: proyecto de 6 semanas totales · **quedan 4 semanas**
+**Plazo**: piloto FemCoders Club × Vonage, hasta el 18/12/2026
 **Equipo**: 1 mentora + 3 desarrolladoras
