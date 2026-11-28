@@ -4,7 +4,7 @@
 >
 > **Equipo**: 4 personas (1 mentora + 3 desarrolladoras) — todas tocan todo, rotación semanal.
 >
-> **Plazo**: proyecto de 6 semanas iniciado hace 2 → **quedan 4 semanas**. El desglose vivo de tareas está en [`TASKS.md`](./TASKS.md).
+> **Plazo**: piloto FemCoders Club × Vonage, hasta el 18/12/2026. El desglose vivo de tareas está en [`TASKS.md`](./TASKS.md).
 
 ---
 
@@ -60,10 +60,10 @@
 
 | Nivel | Herramienta | Qué Cubre | Cuándo |
 |-------|-------------|-----------|--------|
-| **Contrato** | Pact | OpenAPI endpoints + webhooks Vonage | Antes de implementar (rojo) |
+| **Contrato** | Vitest + Supertest | Respuestas de los endpoints contra `openapi.yaml` + webhooks Vonage | Antes de implementar (rojo) |
 | **Unitario** | Vitest | Services, utils, hooks, components | Junto a implementación |
 | **Integración** | Supertest + PostgreSQL local | Rutas Express + Prisma + Vonage mocks | Antes de merge |
-| **E2E** | Playwright | Flujo completo: 2 browsers (tenant + tech) → join → hangup → SMS | Semana 3-4, para la demo |
+| **E2E** | Manual (I1) | Flujo completo: 2 pestañas (tenant + tech) → join → hangup → SMS (`LOCAL_SETUP.md` §14) | Antes de la demo |
 
 **Cobertura mínima**: `lines > 80%`, `branches > 70%`, `functions > 80%` en CI.
 
@@ -113,8 +113,8 @@ docker-compose up -d postgres  # si no está arriba
 #    → verifica que frontend compila (pnpm check)
 
 # 3. Escribir test (rojo) — OBLIGATORIO
-pnpm test:contract   # Pact para endpoints/webhooks
-pnpm test:unit       # Vitest para service/hook nuevo
+pnpm test           # Vitest: unitarios + contrato (backend/tests/contract)
+pnpm --filter backend test:integration   # si toca Prisma/Postgres
 
 # 4. Implementar (verde)
 #    backend: routes → services → webhooks (siguiendo ARCHITECTURE.md)
@@ -158,7 +158,7 @@ El desglose completo y vivo está en [`TASKS.md`](./TASKS.md). En definición qu
 
 | Semana | Foco | Tareas Clave | Tests Requeridos |
 |--------|------|--------------|------------------|
-| **1** | **Enablers** | `T0` monorepo, `T1` contrato, `T2` modelo+DB, `X1` interfaces/stubs, `X2` CI, `X3` HMAC | `gen:types`, `db:push`, `db:seed`, CI verde |
+| **1** | **Enablers** | `T0` monorepo, `T1` contrato, `T2` modelo+DB, `X1` interfaces/stubs, `X2` CI, `X3` firma JWT de webhooks | `gen:types`, `db:push`, `db:seed`, CI verde |
 | **2** | **Backend + pantallas** | `A1-A5` video, `B1-B5` SMS, `C1-C6` frontend | Unit + contract por service/endpoint |
 | **3** | **Integración** | `I1` E2E local con ngrok (vídeo real + SMS real) | Contract webhooks + integration + E2E 2 browsers |
 | **4** | **Cierre** | `I2` edge cases (best effort), demo, `D-01`/`D-02` | E2E completo + demo local |
@@ -177,7 +177,7 @@ El desglose completo y vivo está en [`TASKS.md`](./TASKS.md). En definición qu
 | **DB** | PostgreSQL (docker-compose local) / Neon (staging futuro) |
 | **Video** | Vonage Video API (Server SDK + Web SDK) |
 | **Mensajería** | Vonage Messages API (Server SDK) |
-| **Testing** | Vitest (unit), Pact (contract), Playwright (e2e), Supertest (integration) |
+| **Testing** | Vitest (unit y contrato), Supertest, PostgreSQL real en integración; E2E manual (I1) |
 | **CI/CD** | GitHub Actions (lint, typecheck, test, build) |
 | **Webhooks Local** | ngrok |
 | **Observabilidad** | `pino` → archivo JSONL (rotación diaria) |
@@ -231,7 +231,7 @@ Backlog → Ready → In progress → In review → Done
 | Riesgo | Mitigación (se decide en D-01/D-02/D-04) |
 |--------|------------------------------------------|
 | Vonage Video SDK breaking changes | Lock version en `package.json`, tests E2E semanales |
-| Webhooks no llegan en local (ngrok) | Documentar troubleshooting en `AGENTS.md`, fallback cron job en `TASKS.md` |
+| Webhooks no llegan en local (ngrok) | Documentar troubleshooting en `AGENTS.md`, fallback en el propio webhook: si la visita sigue abierta, la completa (E1-04) |
 | SMS no llegan (cuenta trial) | Usar números verificados en Dashboard, testear en Semana 1 |
 | WebRTC firewalls/NAT | Configurar STUN/TURN en `ARCHITECTURE.md`, probar en redes distintas |
 | Scope creep | MVP congelado en `MVP_DEFINITION.md`, nuevas ideas → backlog fase 2 |
@@ -242,6 +242,12 @@ Backlog → Ready → In progress → In review → Done
 ## 14. Documentación por Workspace (Backend / Frontend)
 
 > Además de los docs cross-cutting en `docs/`, cada workspace tiene su **guía interna** para patrones locales, onboarding y contexto de IA.
+>
+> **Estado real (28/11/2026):** la estructura de abajo es la propuesta inicial. En
+> el repo, la guía de cada capa es un único `backend/AGENTS.md` y
+> `frontend/AGENTS.md`; no existen `backend/docs/` ni `frontend/docs/`, ni
+> `API_CONTRACTS.md` / `DATA_MODEL.md` (el contrato está en `backend/openapi.yaml` y
+> el modelo en `backend/prisma/schema.prisma`).
 
 ```
 homefix-connect/
@@ -305,7 +311,7 @@ homefix-connect/
 ## 16. Próximos Pasos Inmediatos — Para Empezar YA
 
 1. **Issues ya creados en GitHub Project #2** (sin asignar), según [`TASKS.md`](./TASKS.md)
-2. **Arrancar en paralelo**: `T0` monorepo, `T1` contrato, `T2` modelo+DB, `X1` interfaces, `X3` HMAC
+2. **Arrancar en paralelo**: `T0` monorepo, `T1` contrato, `T2` modelo+DB, `X1` interfaces, `X3` firma JWT
 3. **Arrancar docs en paralelo**: `D-01` (AGENTS) y `D-02` (ARCHITECTURE v0)
 4. **Semana 2**: carriles `A` (video), `B` (SMS), `C` (frontend)
 5. **Semana 3**: `I1` integración real con ngrok

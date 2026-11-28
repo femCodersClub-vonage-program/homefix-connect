@@ -1,5 +1,11 @@
 # Estado real del proyecto — Homefix Connect MVP
 
+> ⚠️ **Documento histórico (28/11/2026).** Es la foto del 25/11 (`fae42c1`) y no se
+> ha actualizado con lo mergeado después (#77–#92): varias inconsistencias y
+> pendientes de §6–§10 ya están resueltos en `main` (unique de `Notification`,
+> rate limit, webhook en OpenAPI, visita `COMPLETED`, desconexión remota…).
+> **El estado actual está en [`TASKS.md` §0](./TASKS.md#0-estado-actual-2026-11-28).**
+
 > **Snapshot:** 25/11/2026 · `main` @ `fae42c1`
 > **MVP Extended:** las mejoras y el bugfixing posterior se planifican en
 > [`MVP_EXTENDED.md`](./MVP_EXTENDED.md). B4, la vista de la gestora y el cierre

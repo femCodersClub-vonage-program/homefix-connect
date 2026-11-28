@@ -515,7 +515,7 @@ Si aparece `homefix-db` en `Up`, `pnpm db:down` debería quitarlo. Si está en
 | La web en `:5173` no carga | Vite no arrancó | Revisa la salida de `pnpm dev:frontend` |
 | `npm ERR!` al instalar | Usaste `npm` en vez de `pnpm` | Borra `package-lock.json` y usa `pnpm install` |
 | `Ignored build scripts` al instalar | pnpm 10+ bloquea scripts por seguridad | `pnpm approve-builds --all` y repite |
-| `401` «Faltan las cabeceras X-User-Id / X-User-Role» | Llamaste a la API sin el login simulado | Añade `-H "X-User-Id: …" -H "X-User-Role: …"` (§16) |
+| `401` «Faltan las cabeceras X-User-Id / X-User-Role» (o `400` en los endpoints del extendido) | Llamaste a la API sin el login simulado | Añade `-H "X-User-Id: …" -H "X-User-Role: …"` (§16) |
 
 ---
 

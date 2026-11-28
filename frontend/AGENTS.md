@@ -66,8 +66,8 @@ hook.
 
 ## 5. Pantalla de vídeo (C3/C4/C7)
 
-- El token **lo genera el backend**. El frontend nunca ve `VONAGE_API_SECRET` ni
-  la private key.
+- El token **lo genera el backend**. El frontend nunca ve la private key de
+  Vonage (`VONAGE_PRIVATE_KEY_PATH`) ni el `VONAGE_SIGNATURE_SECRET`.
 - Inicializa el SDK en un `useEffect` y **limpia siempre** en el `return`
   (`session.unsubscribe()`, `session.unpublish()`, `publisher.destroy()`,
   `session.disconnect()` y `off` de los listeners). Si no se limpia, la cámara se
