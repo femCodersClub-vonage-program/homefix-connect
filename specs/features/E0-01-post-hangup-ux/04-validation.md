@@ -12,6 +12,7 @@
 | `pnpm check` | PASS |
 | `pnpm test` | PASS · backend 277/277 · frontend 70/70 |
 | `pnpm build` | PASS con aviso conocido de chunks >500 kB |
+| Smoke en navegador real | PASS · `VideoCall` desaparece y aparece `Visita realizada` |
 | `openapi.yaml` / `schema.prisma` | No tocados |
 
 ## 2. Evidencia real de comandos
@@ -71,8 +72,32 @@ $ pnpm build
 
 No se modificaron backend, contrato, schema, configuración ni dependencias.
 
-## 6. Pendiente para la entrega
+## 6. Smoke en navegador real
 
-- No se ha hecho commit, push ni PR: se espera autorización explícita.
-- Si se abre PR, debe ser 1 issue = 1 rama = 1 PR con `Closes #60` y la plantilla `.github/pull_request_template.md`.
-- Verificación manual pendiente: con dos pestañas y webhook real, confirmar que al completar la visita desaparece la llamada y se ve `Visita realizada` sin recargar.
+Entorno local levantado con `pnpm db:up`, `pnpm db:push`, `pnpm db:seed` y `pnpm dev` (backend `:3000`, frontend `:5173`). Navegador Chromium headless controlado por CDP contra la app real.
+
+Secuencia:
+
+1. Carga de `inc_demo` en `VISIT_ASSIGNED`; el botón muestra `Entrar a la videollamada`.
+2. Clic en el botón: se pide token real y se monta `VideoCall`; el DOM muestra `VIDEOLLAMADA`, `Conectando…` y `Colgar`.
+3. Para evitar disparar SMS reales, la transición a `VIDEO_COMPLETED` se fuerza directamente en Postgres, no vía `POST /visit-status`.
+4. El polling de `useIncident` recoge el nuevo estado y la vista se actualiza sin recargar.
+
+Resultado observado:
+
+```text
+Estado: Vídeo completado
+Visita: 28 de noviembre de 2026, 23:27 · Completada
+Visita realizada
+
+{"videoCallVisible":false,"visitaRealizadaVisible":true}
+```
+
+Capturas locales: `/tmp/homefix-call.png` y `/tmp/homefix-completed.png` (no se commitean). La base se restauró a `VISIT_ASSIGNED` / `CONFIRMED` al terminar.
+
+> El toast «Visita finalizada. Notificaciones enviadas…» es el existente de `FinishToast`; en este smoke no se enviaron SMS porque la transición se forzó en BD. No se usa como evidencia de entrega de notificaciones.
+
+## 7. Pendiente para la entrega
+
+- PR abierto: [#94](https://github.com/femCodersClub-vonage-program/homefix-connect/pull/94). CI en verde; pendiente de 1 approval.
+- E2E pendiente con dos pestañas y webhook real: confirmar la transición completa sin forzar la BD.
