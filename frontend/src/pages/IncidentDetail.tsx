@@ -91,6 +91,8 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
   }
 
   const { data } = incident;
+  const activeVideoToken =
+    data.status === 'VIDEO_COMPLETED' ? undefined : videoToken.data;
 
   return (
     <main className="app">
@@ -144,7 +146,7 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
         </p>
       ) : null}
 
-      {videoToken.data ? (
+      {activeVideoToken ? (
         <Suspense
           fallback={
             <p role="status" aria-live="polite">
@@ -153,9 +155,9 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
           }
         >
           <VideoCall
-            applicationId={videoToken.data.applicationId}
-            sessionId={videoToken.data.sessionId}
-            token={videoToken.data.token}
+            applicationId={activeVideoToken.applicationId}
+            sessionId={activeVideoToken.sessionId}
+            token={activeVideoToken.token}
           />
         </Suspense>
       ) : (
