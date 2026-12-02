@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { IncidentDetailData, IncidentStatus } from '../api/incidents.js';
@@ -462,5 +468,32 @@ describe('IncidentDetail · aviso de fin de visita', () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('IncidentDetail · post-colgado', () => {
+  it('desmonta la videollamada y muestra "Visita realizada" al llegar a VIDEO_COMPLETED', async () => {
+    mockApi();
+    const { queryClient } = renderPageWithClient();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /entrar a la videollamada/i }),
+    );
+    expect(await screen.findByTestId('video-call')).toBeInTheDocument();
+
+    await act(async () => {
+      queryClient.setQueryData(
+        ['incident', 'inc_demo'],
+        makeIncidentFixture({ status: 'VIDEO_COMPLETED' }),
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('video-call')).not.toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByRole('button', { name: /visita realizada/i }),
+    ).toBeDisabled();
   });
 });
