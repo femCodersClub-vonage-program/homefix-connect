@@ -227,3 +227,18 @@ h1 {
   margin: 0 0 0.75rem;
   font-weight: 600;
 }
+
+.visit-actions {
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.visit-actions .confirm {
+  width: 100%;
+}
+
+.visit-actions .confirm p {
+  flex-basis: 100%;
+}

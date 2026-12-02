@@ -1,4 +1,4 @@
-import { getJson } from './client.js';
+import { getJson, postJson } from './client.js';
 import type { components } from './generated/openapi.js';
 
 type Schemas = components['schemas'];
@@ -7,6 +7,9 @@ export type Incident = Schemas['Incident'];
 export type IncidentDetailData = Incident;
 export type IncidentStatus = Schemas['IncidentStatus'];
 export type VisitStatus = Schemas['VisitStatus'];
+export type VisitStatusRequest = Schemas['VisitStatusRequest'];
+export type VisitStatusChange = VisitStatusRequest['status'];
+export type VisitStatusResponse = Schemas['VisitStatusResponse'];
 export type Role = Schemas['Role'];
 export type UserRole = Extract<Role, 'TENANT' | 'TECHNICIAN'>;
 
@@ -29,5 +32,16 @@ export function getIncident(
   return getJson<IncidentDetailData>(
     `/api/incidents/${encodeURIComponent(incidentId)}`,
     { headers: userHeaders(role) },
+  );
+}
+
+export function changeVisitStatus(
+  incidentId: string,
+  status: VisitStatusChange,
+): Promise<VisitStatusResponse> {
+  return postJson<VisitStatusResponse, VisitStatusRequest>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/visit-status`,
+    { status },
+    { headers: userHeaders('TECHNICIAN') },
   );
 }
