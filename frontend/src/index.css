@@ -195,3 +195,35 @@ h1 {
   font-size: 0.8125rem;
   color: #8a93a0;
 }
+
+/* E3-03 · Vista de gestora */
+.card + .card {
+  margin-top: 1rem;
+}
+
+.notifications {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.notifications th,
+.notifications td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #e2e5ea;
+  text-align: left;
+}
+
+.notifications th {
+  color: #5b6472;
+  font-weight: 600;
+}
+
+.toast--error {
+  background: #b42318;
+}
+
+.confirm p {
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+}

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import App, { getIncidentIdFromUrl } from './App.js';
+import App, { getIncidentIdFromUrl, getViewFromUrl } from './App.js';
 import { makeIncidentFixture } from './test/fixtures/incident.js';
 
 function renderApp() {
@@ -19,6 +19,7 @@ function renderApp() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.history.replaceState({}, '', '/');
 });
 
 describe('getIncidentIdFromUrl', () => {
@@ -28,6 +29,17 @@ describe('getIncidentIdFromUrl', () => {
 
   it('lee incidentId de la URL', () => {
     expect(getIncidentIdFromUrl('?incidentId=inc_otra')).toBe('inc_otra');
+  });
+});
+
+describe('getViewFromUrl', () => {
+  it('usa la vista normal por defecto', () => {
+    expect(getViewFromUrl('')).toBe('default');
+    expect(getViewFromUrl('?view=otra')).toBe('default');
+  });
+
+  it('detecta la vista de gestora', () => {
+    expect(getViewFromUrl('?view=manager&incidentId=inc_demo')).toBe('manager');
   });
 });
 
@@ -48,6 +60,31 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/incidents/inc_demo',
       expect.anything(),
+    );
+  });
+
+  it('renderiza la vista de gestora con ?view=manager', async () => {
+    window.history.replaceState({}, '', '/?view=manager');
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () =>
+          url.endsWith('/notifications')
+            ? { notifications: [] }
+            : makeIncidentFixture(),
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp();
+
+    expect(await screen.findByText('Vista de gestora')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/incidents/inc_demo',
+      expect.objectContaining({
+        headers: expect.objectContaining({ 'X-User-Role': 'MANAGER' }),
+      }),
     );
   });
 });
