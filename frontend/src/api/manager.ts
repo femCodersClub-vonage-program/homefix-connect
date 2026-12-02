@@ -8,6 +8,7 @@ export type Notification = Schemas['Notification'];
 export type NotificationList = Schemas['NotificationList'];
 export type NotificationStatus = Schemas['NotificationStatus'];
 export type CloseIncidentResponse = Schemas['CloseIncidentResponse'];
+export type VideoSessionStatus = Schemas['VideoSessionStatus'];
 
 // E3-03: la gestora de demo del seed. Tipos y cabeceras propios para no tocar
 // api/incidents.ts (decisión Q1 de specs/features/E3-03-manager-view).

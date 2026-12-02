@@ -28,7 +28,7 @@ Tipos sacados de `api/generated/openapi.d.ts`. No se toca `api/incidents.ts`.
 ## 4. Pantalla (`frontend/src/pages/ManagerView.tsx`)
 
 1. Título de la incidencia + «Vista de gestora».
-2. **Incidencia**: estado, técnica, visita (fecha · estado) y «Completada el …» si `visit.completedAt`.
+2. **Incidencia**: estado, técnica, visita (fecha · estado), «Completada el …» si `visit.completedAt` y estado de la sesión de vídeo (`PENDING` Pendiente · `ACTIVE` En curso · `ENDED` Finalizada · sin sesión «Sin sesión»).
 3. **Notificaciones (SMS)**: tabla con destinataria, rol, estado, enviado, entregado y error. Vacía → «Todavía no se ha enviado ningún SMS.». Error → «No se pudieron cargar las notificaciones.».
 4. **Cierre**:
 
@@ -41,7 +41,10 @@ Tipos sacados de `api/generated/openapi.d.ts`. No se toca `api/incidents.ts`.
 
 Confirmación en la página (Q3): al pulsar «Cerrar incidencia» aparece «¿Seguro que quieres cerrar la incidencia? No se puede deshacer.» con «Confirmar cierre» y «Cancelar». Sin `window.confirm`.
 
-## 5. Errores
+## 5. Toast y errores
+
+Al cerrar (criterio de la issue: «POST close → toast + estado actualizado»; «403/409 → toast»): toast arriba a la derecha 5 s, reutilizando la clase `.toast`. Éxito → «Incidencia cerrada correctamente.» (`role="status"`); error → mensaje de la tabla (`role="alert"`, fondo rojo).
+
 
 | Dónde | Código | Mensaje |
 | ----- | ------ | ------- |

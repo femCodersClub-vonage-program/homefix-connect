@@ -8,6 +8,7 @@ import { makeIncidentFixture } from '../test/fixtures/incident.js';
 import { makeNotificationFixture } from '../test/fixtures/notification.js';
 import ManagerView, {
   CANCELLED_VISIT_REASON,
+  CLOSE_SUCCESS_TOAST,
   NOT_READY_REASON,
 } from './ManagerView.js';
 
@@ -118,6 +119,7 @@ describe('ManagerView', () => {
     expect(screen.getByText('Vista de gestora')).toBeInTheDocument();
     expect(screen.getByText('Estado: Vídeo completado')).toBeInTheDocument();
     expect(screen.getByText(/Completada el/)).toBeInTheDocument();
+    expect(screen.getByText('Sesión de vídeo: Finalizada')).toBeInTheDocument();
 
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Inquilina Demo')).toBeInTheDocument();
@@ -196,6 +198,9 @@ describe('ManagerView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
 
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      CLOSE_SUCCESS_TOAST,
+    );
     expect(await screen.findByText('Incidencia cerrada')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Cerrar incidencia' }),
@@ -230,7 +235,7 @@ describe('ManagerView', () => {
     ).toBe(false);
   });
 
-  it('muestra el 409 del cierre', async () => {
+  it('muestra el 409 del cierre en un toast', async () => {
     mockApi({ closeStatus: 409 });
 
     renderPage();
@@ -242,6 +247,21 @@ describe('ManagerView', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'El informe aún no está listo: la visita no está completada.',
+    );
+  });
+
+  it('muestra el 403 del cierre en un toast', async () => {
+    mockApi({ closeStatus: 403 });
+
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cerrar incidencia' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No eres la gestora asignada a esta incidencia.',
     );
   });
 

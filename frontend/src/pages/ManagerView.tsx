@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { HttpError } from '../api/client.js';
 import type {
@@ -7,7 +7,11 @@ import type {
   Role,
   VisitStatus,
 } from '../api/incidents.js';
-import type { Notification, NotificationStatus } from '../api/manager.js';
+import type {
+  Notification,
+  NotificationStatus,
+  VideoSessionStatus,
+} from '../api/manager.js';
 import {
   useCloseIncident,
   useManagerIncident,
@@ -29,6 +33,12 @@ const visitStatusLabels: Record<VisitStatus, string> = {
   CANCELLED: 'Cancelada',
 };
 
+const videoSessionStatusLabels: Record<VideoSessionStatus, string> = {
+  PENDING: 'Pendiente',
+  ACTIVE: 'En curso',
+  ENDED: 'Finalizada',
+};
+
 const notificationStatusLabels: Record<NotificationStatus, string> = {
   QUEUED: 'En cola',
   SUBMITTED: 'Enviado',
@@ -41,6 +51,11 @@ const roleLabels: Record<Role, string> = {
   TECHNICIAN: 'Técnica',
   MANAGER: 'Gestora',
 };
+
+export const CLOSE_SUCCESS_TOAST = 'Incidencia cerrada correctamente.';
+const TOAST_DURATION_MS = 5_000;
+
+type Toast = { kind: 'success' | 'error'; message: string };
 
 export const CANCELLED_VISIT_REASON =
   'La visita no se completó: no se puede cerrar.';
@@ -147,6 +162,16 @@ export default function ManagerView({ incidentId }: { incidentId: string }) {
     incident.data?.status === 'CLOSED' || closeMutation.isSuccess;
   const notifications = useNotifications(incidentId, !isClosed);
   const [confirming, setConfirming] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setToast(null), TOAST_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   if (incident.isPending) {
     return <p>Cargando incidencia…</p>;
@@ -161,11 +186,25 @@ export default function ManagerView({ incidentId }: { incidentId: string }) {
 
   function confirmClose() {
     setConfirming(false);
-    closeMutation.mutate();
+    closeMutation.mutate(undefined, {
+      onSuccess: () =>
+        setToast({ kind: 'success', message: CLOSE_SUCCESS_TOAST }),
+      onError: (error) =>
+        setToast({ kind: 'error', message: closeErrorMessage(error) }),
+    });
   }
 
   return (
     <main className="app">
+      {toast ? (
+        <p
+          className={toast.kind === 'error' ? 'toast toast--error' : 'toast'}
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+          aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
+        >
+          {toast.message}
+        </p>
+      ) : null}
       <h1>{data.title}</h1>
       <p className="subtitle">Vista de gestora</p>
 
@@ -184,6 +223,12 @@ export default function ManagerView({ incidentId }: { incidentId: string }) {
             {data.visit.completedAt ? (
               <p>Completada el {formatDateTime(data.visit.completedAt)}</p>
             ) : null}
+            <p>
+              Sesión de vídeo:{' '}
+              {data.visit.videoSession
+                ? videoSessionStatusLabels[data.visit.videoSession.status]
+                : 'Sin sesión'}
+            </p>
           </>
         ) : (
           <p>Visita: Sin visita</p>
@@ -206,9 +251,7 @@ export default function ManagerView({ incidentId }: { incidentId: string }) {
       <section className="card">
         <h2>Cierre</h2>
         {isClosed ? (
-          <p className="ok" role="status">
-            Incidencia cerrada
-          </p>
+          <p className="ok">Incidencia cerrada</p>
         ) : confirming ? (
           <div className="confirm">
             <p>¿Seguro que quieres cerrar la incidencia? No se puede deshacer.</p>
@@ -231,11 +274,6 @@ export default function ManagerView({ incidentId }: { incidentId: string }) {
             {blockedReason ? <p className="muted">{blockedReason}</p> : null}
           </>
         )}
-        {closeMutation.isError ? (
-          <p className="error" role="alert">
-            {closeErrorMessage(closeMutation.error)}
-          </p>
-        ) : null}
       </section>
     </main>
   );

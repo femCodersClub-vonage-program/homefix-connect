@@ -219,6 +219,10 @@ h1 {
   font-weight: 600;
 }
 
+.toast--error {
+  background: #b42318;
+}
+
 .confirm p {
   margin: 0 0 0.75rem;
   font-weight: 600;
