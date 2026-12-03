@@ -67,7 +67,7 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
   const [role, setRole] = useState<UserRole>('TENANT');
   const incident = useIncident(incidentId, role);
   const videoToken = useVideoToken(incidentId, role);
-  const showFinishToast = useFinishToast(incident.data?.status);
+  const finishToast = useFinishToast(incidentId, role, incident.data);
 
   function changeRole(nextRole: UserRole) {
     videoToken.reset();
@@ -100,7 +100,7 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
 
   return (
     <main className="app">
-      <FinishToast open={showFinishToast} />
+      <FinishToast message={finishToast} />
       <h1>{data.title}</h1>
       <p className="subtitle">{data.description ?? 'Sin descripción'}</p>
 

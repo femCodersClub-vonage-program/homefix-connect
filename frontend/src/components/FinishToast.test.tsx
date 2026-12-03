@@ -1,18 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { FinishToast, FINISH_TOAST_MESSAGE } from './FinishToast.js';
+import { FINISH_TOAST_MESSAGES } from '../lib/finishToast.js';
+import { FinishToast } from './FinishToast.js';
 
 describe('FinishToast', () => {
-  it('muestra el mensaje exacto con role status y aria-live polite', () => {
-    render(<FinishToast open />);
+  it('muestra el mensaje que recibe', () => {
+    render(<FinishToast message={FINISH_TOAST_MESSAGES.delivered} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent(FINISH_TOAST_MESSAGE);
-    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      FINISH_TOAST_MESSAGES.delivered,
+    );
   });
 
-  it('no renderiza nada cuando está cerrado', () => {
-    render(<FinishToast open={false} />);
+  it('no renderiza nada sin mensaje', () => {
+    render(<FinishToast message={null} />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });

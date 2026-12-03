@@ -1,14 +1,12 @@
-export const FINISH_TOAST_MESSAGE =
-  'Visita finalizada. Notificaciones enviadas a gestora e inquilina.';
-
-export function FinishToast({ open }: { open: boolean }) {
-  if (!open) {
+// E4-01: el texto lo decide useFinishToast según el estado real.
+export function FinishToast({ message }: { message: string | null }) {
+  if (!message) {
     return null;
   }
 
   return (
     <p className="toast" role="status" aria-live="polite">
-      {FINISH_TOAST_MESSAGE}
+      {message}
     </p>
   );
 }
