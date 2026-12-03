@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { HttpError } from '../api/client.js';
 import type {
@@ -6,8 +6,6 @@ import type {
   VisitStatusChange,
 } from '../api/incidents.js';
 import { useVisitStatus } from '../hooks/useVisitStatus.js';
-
-const NOTICE_DURATION_MS = 5_000;
 
 type Confirmation = {
   status: VisitStatusChange;
@@ -66,17 +64,6 @@ export function VisitControls({
 }) {
   const mutation = useVisitStatus(incident.id);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!notice) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const visitStatus = incident.visit?.status;
 
@@ -89,7 +76,6 @@ export function VisitControls({
   }
 
   function start(nextStatus: VisitStatusChange, message?: string) {
-    setNotice(null);
     mutation.reset();
 
     if (message) {
@@ -107,13 +93,8 @@ export function VisitControls({
     }
 
     setConfirmation(null);
-    mutation.mutate(confirmation.status, {
-      onSuccess: (response) => {
-        if (response.status === 'not_completed') {
-          setNotice('Visita marcada como no completada.');
-        }
-      },
-    });
+    // E4-01: el aviso de «No completada» lo muestra el toast de IncidentDetail.
+    mutation.mutate(confirmation.status);
   }
 
   function cancelConfirmation() {
@@ -135,12 +116,6 @@ export function VisitControls({
       {mutation.isError ? (
         <p className="toast toast--error" role="alert" aria-live="assertive">
           {errorMessage(mutation.error)}
-        </p>
-      ) : null}
-
-      {notice ? (
-        <p className="toast" role="status" aria-live="polite">
-          {notice}
         </p>
       ) : null}
 

@@ -148,7 +148,7 @@ describe('VisitControls · acciones', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('marca No completada tras confirmar y muestra el aviso local', async () => {
+  it('marca No completada tras confirmar sin aviso propio (lo muestra IncidentDetail, E4-01)', async () => {
     const fetchMock = mockStatusApi(200, { status: 'not_completed' });
     renderControls(incidentWithVisit('CONFIRMED'));
 
@@ -158,16 +158,14 @@ describe('VisitControls · acciones', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirmar/i }));
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent(
-        /visita marcada como no completada/i,
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/incidents/inc_demo/visit-status',
+        expect.objectContaining({
+          body: JSON.stringify({ status: 'CANCELLED' }),
+        }),
       ),
     );
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/incidents/inc_demo/visit-status',
-      expect.objectContaining({
-        body: JSON.stringify({ status: 'CANCELLED' }),
-      }),
-    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('corrige Completada a No completada con confirmación', async () => {

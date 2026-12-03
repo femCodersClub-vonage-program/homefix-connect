@@ -9,8 +9,9 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { IncidentDetailData, IncidentStatus } from '../api/incidents.js';
-import { FINISH_TOAST_MESSAGE } from '../components/FinishToast.js';
+import { FINISH_TOAST_MESSAGES } from '../lib/finishToast.js';
 import { makeIncidentFixture } from '../test/fixtures/incident.js';
+import { makeNotificationFixture } from '../test/fixtures/notification.js';
 import IncidentDetail from './IncidentDetail.js';
 
 vi.mock('../components/VideoCall.js', () => ({
@@ -58,10 +59,35 @@ function mockIncident(data: IncidentDetailData) {
   return fetchMock;
 }
 
+// E4-01: el toast de fin consulta las notificaciones de la incidencia.
+function deliveredNotificationsResponse() {
+  return Promise.resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      notifications: [
+        makeNotificationFixture(),
+        makeNotificationFixture({
+          id: 'notif_manager',
+          recipient: {
+            id: 'usr_manager_demo',
+            name: 'Gestora Demo',
+            role: 'MANAGER',
+          },
+        }),
+      ],
+    }),
+  });
+}
+
 function mockIncidentSequence(statuses: IncidentStatus[]) {
   let call = 0;
 
-  const fetchMock = vi.fn().mockImplementation(() => {
+  const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+    if (String(input).endsWith('/notifications')) {
+      return deliveredNotificationsResponse();
+    }
+
     const status =
       statuses[Math.min(call, statuses.length - 1)] ?? 'VISIT_ASSIGNED';
     call += 1;
@@ -143,6 +169,10 @@ function mockFinalizeFlow() {
           token: 'token_demo',
         }),
       });
+    }
+
+    if (url.endsWith('/notifications')) {
+      return deliveredNotificationsResponse();
     }
 
     if (url.endsWith('/visit-status')) {
@@ -666,7 +696,9 @@ describe('IncidentDetail · aviso de fin de visita', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(screen.getByRole('status')).toHaveTextContent(FINISH_TOAST_MESSAGE);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      FINISH_TOAST_MESSAGES.delivered,
+    );
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
@@ -737,7 +769,12 @@ describe('IncidentDetail · aviso de fin de visita', () => {
       status: 'VISIT_ASSIGNED',
       visit: { status: 'CANCELLED' },
     });
-    expect(await screen.findByText(/no completada/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/visita:.*no completada/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      FINISH_TOAST_MESSAGES.notCompleted,
+    );
     expect(
       screen.getByRole('button', { name: /videollamada no disponible/i }),
     ).toBeDisabled();
@@ -812,7 +849,9 @@ describe('IncidentDetail · post-colgado', () => {
     expect(
       screen.getByRole('button', { name: /visita realizada/i }),
     ).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent(FINISH_TOAST_MESSAGE);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      FINISH_TOAST_MESSAGES.delivered,
+    );
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/incidents/inc_demo/visit-status',
       expect.objectContaining({
@@ -849,6 +888,9 @@ describe('IncidentDetail · post-colgado', () => {
     expect(
       await screen.findByText(/visita:.*no completada/i),
     ).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      FINISH_TOAST_MESSAGES.notCompleted,
+    );
     expect(
       screen.getByRole('button', { name: /videollamada no disponible/i }),
     ).toBeDisabled();
