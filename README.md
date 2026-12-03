@@ -30,7 +30,7 @@ La coordinación de una reparación puede requerir varios intercambios entre la 
 5. **Estado de los SMS** — El webhook de Vonage Messages actualiza cada notificación (`SUBMITTED` / `DELIVERED` / `FAILED`).
 6. **Cierre** — La gestora cierra la incidencia cuando la visita está completada.
 
-> Pendiente en la UI (se prueba con `curl`, ver [LOCAL_SETUP §16](docs/LOCAL_SETUP.md#16-endpoints-de-la-api-con-curl)): botones de la técnica (#69), «Visita realizada» sin recargar (#60), toast según el estado real de los SMS (#76) y vista de la gestora (#75).
+> Todos estos pasos tienen ya UI: botones de la técnica, «Visita realizada» sin recargar, toast según el estado real de los SMS y vista de la gestora en `?view=manager`. Guion completo en [LOCAL_SETUP §15](docs/LOCAL_SETUP.md#15-guion-de-demo).
 
 ## 🛠 Stack tecnológico
 
@@ -103,8 +103,8 @@ VONAGE_PRIVATE_KEY_PATH=./private.key
 
 # Vonage Messages / SMS
 VONAGE_MESSAGES_FROM=
-# Los teléfonos de destino salen de User.phone en la BD (seed).
-# No se usan variables MANAGER_PHONE / TENANT_PHONE / TECHNICIAN_PHONE.
+# Los teléfonos de destino salen de User.phone en la BD, no de aquí.
+# Ver «Probar los SMS con tu móvil» más abajo.
 
 # Webhooks (ngrok en local: la URL https va en el dashboard de Vonage)
 VONAGE_SIGNATURE_SECRET=
@@ -119,6 +119,41 @@ VITE_API_BASE_URL=
 
 > ⚠️ **Seguridad**: nunca subas `.env`, `private.key` ni credenciales a Git. Usa
 > `.env.example` como plantilla.
+
+### 📱 Probar los SMS con tu móvil
+
+El seed trae teléfonos **falsos** (`+3460000000X`): sirven para arrancar, pero no
+para recibir SMS reales. El número de destino **no** se pone en el `.env` ni en
+el seed: se cambia en la base de datos, en `User.phone`.
+
+1. **Verifica el móvil en Vonage.** Con cuenta trial solo se envía a números
+   verificados: *Numbers → Test numbers* en el dashboard.
+2. **Actualiza `User.phone`** de la inquilina y de la gestora. La técnica no
+   recibe SMS:
+
+   ```bash
+   docker exec -it homefix-db psql -U homefix -d homefix -c \
+   "UPDATE \"User\" SET phone = '+34XXXXXXXXX' WHERE id = 'usr_tenant_demo';
+    UPDATE \"User\" SET phone = '+34XXXXXXXXX' WHERE id = 'usr_manager_demo';"
+   ```
+
+   O con `pnpm db:studio` (`http://localhost:5555`) → **User** → editar
+   `phone`. Formato obligatorio **E.164 con `+`** (`+34612345678`). Pueden ser
+   el mismo número para las dos.
+3. **Configura el remitente** en `.env` y reinicia `pnpm dev`:
+
+   ```env
+   VONAGE_MESSAGES_FROM=HomeFix
+   ```
+
+> ⚠️ **No pongas teléfonos reales en `backend/src/db/seed.ts`**: es código
+> versionado y acabarían en Git. Además el seed no sobrescribe usuarios que ya
+> existen (`upsert` con `update: {}`), así que tampoco tendría efecto sin un
+> reset.
+>
+> ⚠️ **`pnpm db:reset` devuelve los teléfonos falsos** porque borra el volumen.
+> Vuelve a ejecutar el `UPDATE` después de cada reset. `pnpm db:down` +
+> `pnpm db:up` sí conservan los datos.
 
 ## 🏃‍♂️ Ejecución en desarrollo
 
