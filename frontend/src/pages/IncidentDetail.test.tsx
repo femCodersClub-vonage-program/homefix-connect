@@ -127,13 +127,138 @@ function mockApi({
   return fetchMock;
 }
 
+function mockFinalizeFlow() {
+  let incident = makeIncidentFixture();
+
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = String(input);
+
+    if (url === '/api/video-tokens') {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          applicationId: 'app_demo',
+          sessionId: 'sess_demo',
+          token: 'token_demo',
+        }),
+      });
+    }
+
+    if (url.endsWith('/visit-status')) {
+      incident = makeIncidentFixture({
+        status: 'VIDEO_COMPLETED',
+        visit: incident.visit
+          ? { ...incident.visit, status: 'COMPLETED' }
+          : null,
+      });
+
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'completed' }),
+      });
+    }
+
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => incident,
+    });
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function mockCancelFlow() {
+  let incident = makeIncidentFixture();
+
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = String(input);
+
+    if (url === '/api/video-tokens') {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          applicationId: 'app_demo',
+          sessionId: 'sess_demo',
+          token: 'token_demo',
+        }),
+      });
+    }
+
+    if (url.endsWith('/visit-status')) {
+      incident = makeIncidentFixture({
+        status: 'VISIT_ASSIGNED',
+        visit: incident.visit
+          ? { ...incident.visit, status: 'CANCELLED' }
+          : null,
+      });
+
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'not_completed' }),
+      });
+    }
+
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => incident,
+    });
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function mockVisitStatusFlow(
+  nextStatus: 'COMPLETED' | 'CANCELLED',
+  initialIncident = makeIncidentFixture(),
+) {
+  let incident = initialIncident;
+
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    if (String(input).endsWith('/visit-status')) {
+      const base = makeIncidentFixture();
+
+      incident = makeIncidentFixture({
+        status: nextStatus === 'COMPLETED' ? 'VIDEO_COMPLETED' : 'VISIT_ASSIGNED',
+        visit: base.visit
+          ? { ...base.visit, status: nextStatus }
+          : null,
+      });
+
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: nextStatus === 'COMPLETED' ? 'completed' : 'not_completed',
+        }),
+      });
+    }
+
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => incident,
+    });
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe('IncidentDetail', () => {
-  it('muestra los datos y el botón habilitado con visita confirmada', async () => {
+  it('muestra los datos y el botón habilitado con visita agendada', async () => {
     mockIncident(makeIncidentFixture());
     renderPage();
 
@@ -143,7 +268,7 @@ describe('IncidentDetail', () => {
     expect(screen.getByText(/la tubería pierde/i)).toBeInTheDocument();
     expect(screen.getByText(/visita asignada/i)).toBeInTheDocument();
     expect(screen.getByText(/técnica demo/i)).toBeInTheDocument();
-    expect(screen.getByText(/confirmada/i)).toBeInTheDocument();
+    expect(screen.getByText(/agendada/i)).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /entrar a la videollamada/i }),
     ).toBeEnabled();
@@ -246,6 +371,120 @@ describe('IncidentDetail', () => {
     fireEvent.click(technician);
 
     expect(technician).toBeChecked();
+  });
+
+  it('muestra "No completada" cuando la visita está cancelada', async () => {
+    const base = makeIncidentFixture();
+
+    mockIncident(
+      makeIncidentFixture({
+        visit: base.visit
+          ? { ...base.visit, status: 'CANCELLED' }
+          : null,
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/no completada/i)).toBeInTheDocument();
+  });
+
+  it('solo muestra los controles de visita a la técnica', async () => {
+    mockIncident(makeIncidentFixture());
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    expect(
+      screen.queryByRole('button', { name: /finalizar visita/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+
+    expect(
+      await screen.findByRole('button', { name: /finalizar visita/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('marca la visita como no completada tras confirmar', async () => {
+    const fetchMock = mockVisitStatusFlow('CANCELLED');
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^no completada$/i }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /confirmar/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /visita marcada como no completada/i,
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/incidents/inc_demo/visit-status',
+      expect.objectContaining({
+        body: JSON.stringify({ status: 'CANCELLED' }),
+      }),
+    );
+  });
+
+  it('corrige una visita completada a no completada', async () => {
+    const base = makeIncidentFixture();
+    const fetchMock = mockVisitStatusFlow(
+      'CANCELLED',
+      makeIncidentFixture({
+        status: 'VIDEO_COMPLETED',
+        visit: base.visit
+          ? { ...base.visit, status: 'COMPLETED' }
+          : null,
+      }),
+    );
+
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /marcar como no completada/i }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /confirmar/i }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/incidents/inc_demo/visit-status',
+        expect.objectContaining({
+          body: JSON.stringify({ status: 'CANCELLED' }),
+        }),
+      ),
+    );
+  });
+
+  it('corrige una visita no completada a completada', async () => {
+    const base = makeIncidentFixture();
+    const fetchMock = mockVisitStatusFlow(
+      'COMPLETED',
+      makeIncidentFixture({
+        visit: base.visit
+          ? { ...base.visit, status: 'CANCELLED' }
+          : null,
+      }),
+    );
+
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /marcar como completada/i }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /confirmar/i }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/incidents/inc_demo/visit-status',
+        expect.objectContaining({
+          body: JSON.stringify({ status: 'COMPLETED' }),
+        }),
+      ),
+    );
   });
 });
 
@@ -453,6 +692,60 @@ describe('IncidentDetail · aviso de fin de visita', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
+  it('detecta una corrección tras VIDEO_COMPLETED y muestra "No completada"', async () => {
+    const base = makeIncidentFixture();
+    let call = 0;
+    const fetchMock = vi.fn().mockImplementation(() => {
+      const completed = call === 0;
+      call += 1;
+
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () =>
+          makeIncidentFixture({
+            status: completed ? 'VIDEO_COMPLETED' : 'VISIT_ASSIGNED',
+            visit: base.visit
+              ? {
+                  ...base.visit,
+                  status: completed ? 'COMPLETED' : 'CANCELLED',
+                }
+              : null,
+          }),
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    vi.useFakeTimers();
+    const { queryClient } = renderPageWithClient();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(
+      screen.getByRole('button', { name: /visita realizada/i }),
+    ).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    vi.useRealTimers();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(queryClient.getQueryData(['incident', 'inc_demo'])).toMatchObject({
+      status: 'VISIT_ASSIGNED',
+      visit: { status: 'CANCELLED' },
+    });
+    expect(await screen.findByText(/no completada/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /videollamada no disponible/i }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: /entrar a la videollamada/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('vuelve a consultar la incidencia cada 5 s mientras no esté completada', async () => {
     const fetchMock = mockIncidentSequence(['VISIT_ASSIGNED', 'VISIT_ASSIGNED']);
 
@@ -495,5 +788,75 @@ describe('IncidentDetail · post-colgado', () => {
     expect(
       screen.getByRole('button', { name: /visita realizada/i }),
     ).toBeDisabled();
+  });
+
+  it('finaliza la visita desde la llamada y desmonta VideoCall', async () => {
+    const fetchMock = mockFinalizeFlow();
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /entrar a la videollamada/i }),
+    );
+    expect(await screen.findByTestId('video-call')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /finalizar visita/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('video-call')).not.toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByRole('button', { name: /visita realizada/i }),
+    ).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(FINISH_TOAST_MESSAGE);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/incidents/inc_demo/visit-status',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'X-User-Id': 'usr_technician_demo',
+          'X-User-Role': 'TECHNICIAN',
+        }),
+        body: JSON.stringify({ status: 'COMPLETED' }),
+      }),
+    );
+  });
+
+  it('desmonta la videollamada al marcar la visita como no completada', async () => {
+    const fetchMock = mockCancelFlow();
+    renderPage();
+
+    await screen.findByRole('heading', { name: /fuga de agua/i });
+    fireEvent.click(screen.getByRole('radio', { name: /técnica/i }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /entrar a la videollamada/i }),
+    );
+    expect(await screen.findByTestId('video-call')).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^no completada$/i }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /confirmar/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('video-call')).not.toBeInTheDocument();
+    });
+
+    expect(
+      await screen.findByText(/visita:.*no completada/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /videollamada no disponible/i }),
+    ).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/incidents/inc_demo/visit-status',
+      expect.objectContaining({
+        body: JSON.stringify({ status: 'CANCELLED' }),
+      }),
+    );
   });
 });

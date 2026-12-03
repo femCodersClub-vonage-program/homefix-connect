@@ -8,6 +8,7 @@ import type {
 } from '../api/incidents.js';
 import { FinishToast } from '../components/FinishToast.js';
 import { JoinButton } from '../components/JoinButton.js';
+import { VisitControls } from '../components/VisitControls.js';
 import { useFinishToast } from '../hooks/useFinishToast.js';
 import { useIncident } from '../hooks/useIncident.js';
 import { useVideoToken } from '../hooks/useVideoToken.js';
@@ -28,9 +29,9 @@ const incidentStatusLabels: Record<IncidentStatus, string> = {
 
 const visitStatusLabels: Record<VisitStatus, string> = {
   PENDING: 'Pendiente',
-  CONFIRMED: 'Confirmada',
+  CONFIRMED: 'Agendada',
   COMPLETED: 'Completada',
-  CANCELLED: 'Cancelada',
+  CANCELLED: 'No completada',
 };
 
 function formatScheduledAt(value: string): string {
@@ -91,8 +92,11 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
   }
 
   const { data } = incident;
+  const visitNotCompleted = data.visit?.status === 'CANCELLED';
   const activeVideoToken =
-    data.status === 'VIDEO_COMPLETED' ? undefined : videoToken.data;
+    data.status === 'VIDEO_COMPLETED' || visitNotCompleted
+      ? undefined
+      : videoToken.data;
 
   return (
     <main className="app">
@@ -138,6 +142,7 @@ export default function IncidentDetail({ incidentId }: { incidentId: string }) {
         ) : (
           <p>Visita: Sin visita</p>
         )}
+        {role === 'TECHNICIAN' ? <VisitControls incident={data} /> : null}
       </section>
 
       {videoToken.isError ? (

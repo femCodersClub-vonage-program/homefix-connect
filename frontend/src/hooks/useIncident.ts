@@ -7,6 +7,6 @@ export function useIncident(incidentId: string, role: UserRole) {
     queryKey: ['incident', incidentId],
     queryFn: () => getIncident(incidentId, role),
     refetchInterval: (query) =>
-      query.state.data?.status === 'VIDEO_COMPLETED' ? false : 5_000,
+      query.state.data?.status === 'CLOSED' ? false : 5_000,
   });
 }

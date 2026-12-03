@@ -88,7 +88,9 @@ hook.
   `connected`. El texto no promete cámara frontal/trasera.
 - C5 detecta la transición a `VIDEO_COMPLETED` con `useFinishToast` y muestra
   `FinishToast` durante 5 s. `useIncident` consulta cada 5 s hasta que la
-  incidencia se completa. Sin librería de toast.
+  incidencia se cierra (`CLOSED`), para detectar también correcciones de visita.
+  `VideoCall` se desmonta al llegar a `VIDEO_COMPLETED` o si la visita pasa a
+  `CANCELLED`. Sin librería de toast.
 - Los tests **no** abren cámara ni red: se mockea el SDK.
 
 ## 6. Estilos
